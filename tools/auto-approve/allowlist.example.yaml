@@ -3,16 +3,17 @@
 defaults:
   labels:
     site: lab
-    app: alarm
 devices:
   # By device name: the hash of the device key, printed at first boot
   # ("device name: ...") and shown in the enrollment request.
   - name: 0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdef
     labels:
+      os: esp-idf
       stage: canary
   # By MAC address, as the device reports it (customInfo.mac).
   - mac: "ac:eb:e6:4a:e7:08"
     labels:
+      os: esp-idf
       stage: prod
       led-active-low: "true"
       led-ws2812: "false"

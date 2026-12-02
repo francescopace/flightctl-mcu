@@ -46,7 +46,7 @@ Flight Control marks a device as `Unknown` after five minutes without contact, e
 
 ### 6. `matchExpressions` in the fleet selector is accepted but ignored
 
-The fleet controller ignores `matchExpressions`. A selector using only expressions can leave a fleet empty without informing the operator (`internal/tasks/fleet_selector.go`). The supplied fleet definitions use `matchLabels`. For example, the ESP-IDF fleet selects devices labeled `app=alarm`. Exact label matches let operators target the intended devices and roll out a fleet spec. [Fleet definition](../tools/fleet/idf-lab.yaml)
+The fleet controller ignores `matchExpressions`. A selector using only expressions can leave a fleet empty without informing the operator (`internal/tasks/fleet_selector.go`). The supplied fleet definitions use `matchLabels`. For example, the ESP-IDF fleet selects devices labeled `site=lab` and `os=esp-idf`. Exact label matches let operators target the intended devices and roll out a fleet spec. [Fleet definition](../tools/fleet/idf-lab.yaml)
 
 ### 7. Batch success can precede firmware confirmation
 

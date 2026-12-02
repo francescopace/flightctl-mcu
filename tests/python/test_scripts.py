@@ -90,7 +90,36 @@ class C5SimpleBootTest(unittest.TestCase):
         self.assertEqual(image_tool.add_digest(bytearray(result)), result)
 
 
+class LabFleetTest(unittest.TestCase):
+    def test_firmware_has_a_direct_image_for_flight_control_1_4(self):
+        import yaml
+
+        for fleet in ("idf-lab", "zephyr-lab", "nuttx-lab"):
+            with self.subTest(fleet=fleet):
+                manifest = yaml.safe_load(Path(ROOT, "tools/fleet", fleet + ".yaml").read_text())
+                os_spec = manifest["spec"]["template"]["spec"]["os"]
+                self.assertNotIn("catalogItemRef", os_spec)
+                self.assertTrue(os_spec["image"])
+
+
 class ProvisionTest(unittest.TestCase):
+    def test_default_labels_match_the_lab_fleet_for_each_format(self):
+        import yaml
+
+        with patch.object(provision, "sdkconfig_local", return_value=None):
+            for fmt, fleet in (("esp-idf", "idf-lab"), ("zephyr", "zephyr-lab"), ("nuttx", "nuttx-lab")):
+                with self.subTest(fmt=fmt):
+                    spec = yaml.safe_load(Path(ROOT, "tools/fleet", fleet + ".yaml").read_text())["spec"]
+                    labels = dict(pair.split("=") for pair in provision.default_labels(fmt).split(","))
+                    self.assertEqual(labels, {"site": "lab", "os": fmt})
+                    self.assertEqual(labels, spec["selector"]["matchLabels"])
+
+    def test_local_espidf_labels_apply_only_to_espidf(self):
+        with patch.object(provision, "sdkconfig_local", return_value="site=field"):
+            self.assertEqual(provision.default_labels("esp-idf"), "site=field")
+            self.assertEqual(provision.default_labels("zephyr"), "site=lab,os=zephyr")
+            self.assertEqual(provision.default_labels("nuttx"), "site=lab,os=nuttx")
+
     def test_partition_from_the_table(self):
         self.assertEqual(provision.partition(), (0x1a000, 0x6000))
 

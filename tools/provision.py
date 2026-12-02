@@ -15,7 +15,7 @@ Contents (NVS namespace "fc"):
                                without it the device does not check image signatures
   server_host, server_port     --server HOST[:PORT]; default: port/espidf/sdkconfig.local,
                                else agent-api.<this machine's LAN IP>.nip.io:8443
-  labels                       --labels k=v,k=v; default: port/espidf/sdkconfig.local, else site=lab,app=alarm
+  labels                       --labels k=v,k=v; default: site=lab,os=<format> (ESP-IDF can override in sdkconfig.local)
   wifi_ssid, wifi_pass         --wifi-ssid / --wifi-password, or $WIFI_SSID / $WIFI_PASSWORD;
                                if not given, the device uses the WiFi it was built with
   prov_pop                     --pop SECRET (8+ characters): with no WiFi, the device opens a
@@ -70,6 +70,12 @@ def sdkconfig_local(key, path=os.path.join(ROOT, "port", "espidf", "sdkconfig.lo
             if m:
                 return m.group(2)
     return None
+
+
+def default_labels(port_format):
+    if port_format == "esp-idf":
+        return sdkconfig_local("FC_LABELS") or "site=lab,os=esp-idf"
+    return f"site=lab,os={port_format}"
 
 
 def local_ip():
@@ -225,7 +231,7 @@ def main():
         host = sdkconfig_local("FC_SERVER_HOST") or f"agent-api.{local_ip()}.nip.io"
         args.server = f"{host}:{sdkconfig_local('FC_SERVER_PORT') or 8443}"
     if not args.labels:
-        args.labels = sdkconfig_local("FC_LABELS") or "site=lab,app=alarm"
+        args.labels = default_labels(args.format)
     if args.pop is not None and not 8 <= len(args.pop) <= 63:
         p.error("--pop: 8 to 63 characters (it is also the provisioning access point's password)")
 

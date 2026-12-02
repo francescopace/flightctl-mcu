@@ -11,11 +11,26 @@ Start with the [Flight Control environment](#flight-control-environment), the [c
 
 Install Docker, kind, Helm, kubectl, the [flightctl CLI](https://github.com/flightctl/flightctl/releases), ORAS and Python 3 with PyYAML. Flashing an ESP-IDF board needs esptool. Building apps needs clang with the wasm32 target and `wasm-ld` (`brew install lld` on macOS). The simulator also needs CMake and Ninja.
 
-Run these commands from the repository root in each terminal where you build or publish images or apply the simulator fleet. They read the firmware and alarm tags independently from the [lab fleet manifest](../tools/fleet/idf-lab.yaml).
+Run these commands from the repository root in each terminal where you build or publish images or apply the simulator fleet. The [lab fleet manifest](../tools/fleet/idf-lab.yaml) specifies the firmware image tag and selects the alarm version from the [lab catalog](../tools/kind/mcu-lab.yaml).
 
 ```bash
-FW_TAG=$(sed -n 's|^[[:space:]]*image: .*/flightctl-mcu/fw:||p' tools/fleet/idf-lab.yaml)
-ALARM_TAG=$(sed -n 's|^[[:space:]]*image: .*/flightctl-mcu/alarm:||p' tools/fleet/idf-lab.yaml)
+LAB_TAGS=$(python3 - <<'PY'
+from pathlib import Path
+import yaml
+
+fleet = yaml.safe_load(Path("tools/fleet/idf-lab.yaml").read_text())
+spec = fleet["spec"]["template"]["spec"]
+alarm = next(app for app in spec["applications"] if app["name"] == "alarm")
+ref = alarm["catalogItemRef"]
+catalog = yaml.safe_load_all(Path("tools/kind/mcu-lab.yaml").read_text())
+item = next(obj for obj in catalog if obj["metadata"].get("catalog") == ref["catalog"]
+            and obj["metadata"]["name"] == ref["item"])
+version = next(v for v in item["spec"]["versions"]
+               if v["version"] == ref["version"] and ref["channel"] in v["channels"])
+print(spec["os"]["image"].rsplit(":", 1)[1], version["references"]["container"])
+PY
+)
+read -r FW_TAG ALARM_TAG <<< "$LAB_TAGS"
 ```
 
 ## 1. Control plane
@@ -51,7 +66,7 @@ tools/signing/keygen.sh
 
 ## 3. Build and flash a board (ESP-IDF)
 
-For Zephyr or NuttX, use the build and provisioning guide linked above for steps 3 and 4, then continue with [enrollment approval](#5-approve-it). For the NuttX example fleet in step 6, use the MCUboot layout and provision the labels `app=nuttx-lab,os=nuttx`.
+For Zephyr or NuttX, use the build and provisioning guide linked above for steps 3 and 4, then continue with [enrollment approval](#5-approve-it). For the NuttX example fleet in step 6, use the MCUboot layout and provision the labels `site=lab,os=nuttx`.
 
 Match the board's USB serial number to its port. Replace `/dev/cu.usbmodem1101` in steps 3 and 4. `LOCAL=0` omits development Wi-Fi and endpoint settings.
 
@@ -81,10 +96,10 @@ The default build leaves eFuses untouched. The separate `secure` variant permane
 Write credentials and the site's Wi-Fi network to the board.
 
 ```bash
-tools/provision.py --port /dev/cu.usbmodem1101 --labels site=lab,app=alarm --wifi-ssid <ssid> --wifi-password <password>
+tools/provision.py --port /dev/cu.usbmodem1101 --labels site=lab,os=esp-idf --wifi-ssid <ssid> --wifi-password <password>
 ```
 
-The default endpoint is `agent-api.<your-ip>.nip.io:8443`. The tool prints `fc_creds: agent-api.<your-ip>.nip.io:8443, labels site=lab,app=alarm, signing key yes, WiFi provisioned` and writes the partition with esptool.
+The default endpoint is `agent-api.<your-ip>.nip.io:8443`. The tool prints `fc_creds: agent-api.<your-ip>.nip.io:8443, labels site=lab,os=esp-idf, signing key yes, WiFi provisioned` and writes the partition with esptool.
 
 If an installer will supply Wi-Fi later, use `--pop <secret>` instead of the Wi-Fi arguments. See [field provisioning](PROVISIONING.md#in-the-field-the-wifi-network). [All flags](PROVISIONING.md#at-the-factory-over-usb)
 
@@ -120,7 +135,7 @@ wasm-apps/build.sh alarm "$ALARM_TAG"
 tools/fw-push.py "localhost:5001/flightctl-mcu/fw:$FW_TAG"
 ```
 
-**Zephyr.** Publish the compact MCUboot-signed image for each board in the fleet. This example includes the ESP32-S3, Pico 2 W and nRF7002-DK. Set `ZEPHYR_FW_TAG` to a fresh tag in your registry. After publishing, set the Zephyr fleet’s `os.image` to the tag you published before applying the manifest.
+**Zephyr.** Publish the compact MCUboot-signed image for each board in the fleet. This example includes the ESP32-S3, Pico 2 W and nRF7002-DK. Set `ZEPHYR_FW_TAG` to a fresh tag in your registry.
 
 ```bash
 tools/fw-push.py "localhost:5001/flightctl-mcu/fw:${ZEPHYR_FW_TAG:?}" \
@@ -131,15 +146,24 @@ tools/fw-push.py "localhost:5001/flightctl-mcu/fw:${ZEPHYR_FW_TAG:?}" \
 
 **NuttX S3.** Publish the compact MCUboot image under the platform name for your module. [NuttX firmware publishing](NUTTX.md#firmware-ota-with-mcuboot)
 
-If several ports share a firmware tag, list all their images in one invocation of `tools/fw-push.py`. Each publish replaces the index at that tag. Use a fresh tag for subsequent firmware releases and update the fleet’s `os.image` to match.
+If several ports share a firmware tag, list all their images in one invocation of `tools/fw-push.py`. Each publish replaces the index at that tag. For a new firmware release, publish a fresh tag and update `os.image` in each affected fleet.
 
-Apply the fleet for your port. The script supplies the TLS registry address, CA and credentials. [Registry configuration](REGISTRY.md#fleet-configuration)
+Flight Control 1.4.0 and 1.4.1 drop the OS catalog reference when rendering a fleet for its devices. The lab fleets set `os.image` directly and select `alarm` through the `mcu-lab` catalog. Check that the selected alarm version exists in the catalog from step 1. [OS catalog rollout fix](FLIGHTCTL-LIMITATIONS.md#upstream-blockers-for-agent-v100)
+
+**Existing fleets.** Before applying the new selectors, list each fleet’s current members and add the labels in the table below to their `metadata.labels` using `flightctl edit device/<name>`. Keep the old selector labels until the new selectors are active. For example, these two lists should contain the same device names before updating `idf-lab`. Repeat for Zephyr and NuttX with their fleet names and OS labels.
+
+```bash
+flightctl get devices --field-selector 'metadata.owner=Fleet/idf-lab' -o name
+flightctl get devices -l 'site=lab,os=esp-idf' -o name
+```
+
+Apply the fleet for your port. The script supplies the firmware registry address, CA and credentials. [Registry configuration](REGISTRY.md#fleet-configuration)
 
 | Port | Command | Devices selected |
 |---|---|---|
-| ESP-IDF | `tools/fleet/apply.sh tools/fleet/idf-lab.yaml` | `app=alarm`, with `stage=canary` first |
-| Zephyr with a [published MCUboot profile](DEVICES.md#release-images-and-ota) | `tools/fleet/apply.sh tools/fleet/zephyr-lab.yaml` | `app=zephyr-lab` |
-| NuttX with MCUboot on S3, Nucleo, Nordic DK or Pico 2 W | `tools/fleet/apply.sh tools/fleet/nuttx-lab.yaml` | `app=nuttx-lab` and `os=nuttx` |
+| ESP-IDF | `tools/fleet/apply.sh tools/fleet/idf-lab.yaml` | `site=lab` and `os=esp-idf`, with `stage=canary` first |
+| Zephyr with a [published MCUboot profile](DEVICES.md#release-images-and-ota) | `tools/fleet/apply.sh tools/fleet/zephyr-lab.yaml` | `site=lab` and `os=zephyr` |
+| NuttX with MCUboot on S3, Nucleo, Nordic DK or Pico 2 W | `tools/fleet/apply.sh tools/fleet/nuttx-lab.yaml` | `site=lab` and `os=nuttx` |
 
 In the UI, check the device's fleet, firmware and running apps. For the equivalent CLI check, set `DEVICE` to the enrolled device name.
 
@@ -147,7 +171,7 @@ In the UI, check the device's fleet, firmware and running apps. For the equivale
 flightctl get "device/${DEVICE:?set the enrolled device name}" -o yaml
 ```
 
-Compare `status.os.image` with `spec.os.image` and `status.os.imageDigest` with the published firmware **index** digest. Check that `status.config.renderedVersion` matches the `device-controller/renderedVersion` annotation and that `status.applications` lists `alarm` as `Running` and ready `1/1`. To verify the exact app tag, find the agent's `app alarm running (...)` line in the [device log](CONSOLE.md#the-log).
+Compare `status.os.image` with the device’s `spec.os.image` and `status.os.imageDigest` with the published firmware **index** digest. Check that `status.config.renderedVersion` matches the `device-controller/renderedVersion` annotation and that `status.applications` lists `alarm` as `Running` and ready `1/1`. To verify the exact app tag, find the agent's `app alarm running (...)` line in the [device log](CONSOLE.md#the-log).
 
 A disconnected device can still have a valid firmware report from before it lost contact. Check its latest `DeviceConnected` and `DeviceDisconnected` events separately from its installed version. [Connection timeout](FLIGHTCTL-LIMITATIONS.md#5-fixed-5-minute-disconnect-timeout-devicedisconnectedtimeout)
 

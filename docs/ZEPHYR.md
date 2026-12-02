@@ -273,7 +273,7 @@ The agent reports `CONFIG_FC_FW_VERSION` as `systemInfo.customInfo.firmwareVersi
 2. Match the board by USB serial number. For a fresh device, flash MCUboot, the signed app and credentials through the UART port (115200 baud console). `ERASE=1` erases the entire flash, including any existing identity. The label selects the example Zephyr fleet.
 
 ```bash
-ERASE=1 port/zephyr/flash-esp32.sh /dev/cu.usbmodemXXXX .secrets --labels app=zephyr-lab --wifi-ssid <ssid> --wifi-password <password>
+ERASE=1 port/zephyr/flash-esp32.sh /dev/cu.usbmodemXXXX .secrets --labels site=lab,os=zephyr --wifi-ssid <ssid> --wifi-password <password>
 ```
 
 This build uses software image verification. Credentials remain readable to anyone with physical flash access. [Zephyr security](SECURITY.md#zephyr)
@@ -440,7 +440,7 @@ BUILD_DIR=build-pico2w-ota port/zephyr/build.sh -- -Dzephyr_SNIPPET=cdc-acm-cons
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   tools/provision.py --format zephyr --board rpi_pico2_rp2350a_m33_0_w \
-      --labels board=pico2w,os=zephyr,app=zephyr-lab --out "$work/factory.bin"
+      --labels board=pico2w,site=lab,os=zephyr --out "$work/factory.bin"
   picotool load -v "$work/factory.bin" -t bin -o 0x10300000 --ser "$PICO_SERIAL"
 )
 ```

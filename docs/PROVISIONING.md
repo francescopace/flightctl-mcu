@@ -15,12 +15,12 @@ Provision the Flight Control credentials at the factory. Supply Wi-Fi there too,
 | `--board <board>` | `native_sim_native_64` with `--format zephyr` | Zephyr board, or NuttX board profile. |
 | `--secrets <dir>` | `.secrets` | Directory holding the CA, enrollment certificate and key, and `signing.pub`. |
 | `--server <host[:port]>` | `agent-api.<your-ip>.nip.io:8443` | Agent endpoint. |
-| `--labels <k=v,k=v>` | `site=lab,app=alarm` | Labels written to `fc_creds`. |
+| `--labels <k=v,k=v>` | `site=lab,os=<format>` | Labels written to `fc_creds`. |
 | `--wifi-ssid <ssid>` | `$WIFI_SSID` | Factory Wi-Fi network. Without it the device uses the Wi-Fi it was built with. |
 | `--wifi-password <password>` | `$WIFI_PASSWORD` | Password of that network. |
 | `--pop <secret>` | `$PROV_POP` | Proof of possession for [field Wi-Fi setup](#in-the-field-the-wifi-network). |
 
-`port/espidf/sdkconfig.local`, when present, supplies the default endpoint and labels. With `--format zephyr`, `--port` works on Espressif boards only. With `--format nuttx`, `--pop` is refused and Arm boards take `--out` or `--image`.
+`port/espidf/sdkconfig.local`, when present, supplies the default endpoint for all formats. Its `CONFIG_FC_LABELS` overrides the default labels for ESP-IDF. Explicit `--labels` takes precedence for every format. With `--format zephyr`, `--port` works on Espressif boards only. With `--format nuttx`, `--pop` is refused and Arm boards take `--out` or `--image`.
 
 Both output formats contain the enrollment key and any provisioned Wi-Fi password in clear text on the provisioning host. The tool writes `--out` and `--image` with owner-only permissions (0600). Patching an image requires temporary space for a second copy in the same directory. Store provisioned images on encrypted storage.
 

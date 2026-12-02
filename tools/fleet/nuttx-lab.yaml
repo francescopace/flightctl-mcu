@@ -6,7 +6,7 @@ metadata:
 spec:
   selector:
     matchLabels:
-      app: nuttx-lab
+      site: lab
       os: nuttx
   template:
     metadata:
@@ -18,7 +18,11 @@ spec:
       applications:
         - name: alarm
           appType: container
-          image: ${REGISTRY}/flightctl-mcu/alarm:v0.9.7
+          catalogItemRef:
+            catalog: mcu-lab
+            item: alarm
+            version: "0.9.7"
+            channel: stable
       config:
         - name: alarm
           inline:

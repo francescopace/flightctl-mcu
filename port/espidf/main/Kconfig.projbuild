@@ -49,7 +49,7 @@ config FC_TEST_SERVER_PORT
 
 config FC_LABELS
     string "Enrollment labels (k=v,k=v)"
-    default "site=lab,app=alarm"
+    default "site=lab,os=esp-idf"
 
 config FC_STATUS_INTERVAL
     int "Status sampling interval (s)"

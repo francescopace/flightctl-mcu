@@ -1,8 +1,6 @@
-# Apply with tools/fleet/apply.sh tools/fleet/zephyr-lab.yaml, which fills
-# in ${REGISTRY}. The lab's boards pull from the registry's door with TLS:
-#   REGISTRY=$(cat .secrets/registry/host) tools/fleet/apply.sh tools/fleet/zephyr-lab.yaml
+# Apply with tools/fleet/apply.sh tools/fleet/zephyr-lab.yaml.
 # Example fleet: the boards with the Zephyr build (docs/ZEPHYR.md), whatever
-# the board. A device joins with the label app=zephyr-lab, given when it is
+# the board. A device joins with the labels site=lab and os=zephyr, set when it is
 # provisioned (--labels) or approved. (The boards with the ESP-IDF firmware
 # are in idf-lab.yaml: both fleets select their platform from the same firmware index.)
 apiVersion: flightctl.io/v1beta1
@@ -12,7 +10,8 @@ metadata:
 spec:
   selector:
     matchLabels:
-      app: zephyr-lab
+      site: lab
+      os: zephyr
   template:
     metadata:
       labels:
@@ -26,7 +25,11 @@ spec:
       applications:
         - name: alarm
           appType: container
-          image: ${REGISTRY}/flightctl-mcu/alarm:v0.9.7
+          catalogItemRef:
+            catalog: mcu-lab
+            item: alarm
+            version: "0.9.7"
+            channel: stable
           envVars:
             FC_ALLOW: "led0"
       config:

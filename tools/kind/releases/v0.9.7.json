@@ -54,5 +54,159 @@
     "commit": "970f94f96a8b4fb562e2218ed47e04ae81c1a6ce",
     "workingTreeChanges": false,
     "note": "Built before the commit history was reorganised. This commit has the same core, port, third_party and wasm-apps trees as the build."
-  }
+  },
+  "labFleets": {
+    "idf-lab": {
+      "manifest": "tools/fleet/idf-lab.yaml",
+      "selector": {
+        "os": "esp-idf",
+        "site": "lab"
+      },
+      "os": {
+        "image": "registry.192.168.1.22.nip.io:5443/flightctl-mcu/fw:v0.9.7"
+      },
+      "applications": [
+        {
+          "name": "alarm",
+          "appType": "container",
+          "envVars": {
+            "FC_ALLOW": "led0"
+          },
+          "catalogItemRef": {
+            "item": "alarm",
+            "catalog": "mcu-lab",
+            "channel": "stable",
+            "version": "0.9.7"
+          }
+        }
+      ],
+      "alarmConfig": {
+        "threshold_c": 60,
+        "hysteresis_c": 1,
+        "sample_ms": 2000
+      },
+      "rolloutPolicy": {
+        "deviceSelection": {
+          "sequence": [
+            {
+              "limit": 1,
+              "selector": {
+                "matchLabels": {
+                  "stage": "canary"
+                }
+              }
+            }
+          ],
+          "strategy": "BatchSequence"
+        },
+        "successThreshold": "100%"
+      },
+      "devices": [
+        {
+          "alias": "esp32",
+          "chip": "esp32",
+          "led-ws2812": "false",
+          "stage": "canary"
+        },
+        {
+          "alias": "esp32-C3-mini",
+          "chip": "esp32c3",
+          "led-active-low": "true",
+          "led-ws2812": "false",
+          "stage": "prod"
+        },
+        {
+          "alias": "esp32-C5-mini",
+          "chip": "esp32c5",
+          "stage": "prod"
+        },
+        {
+          "alias": "esp32-C6",
+          "chip": "esp32c6",
+          "led-order": "rgb",
+          "stage": "prod"
+        },
+        {
+          "alias": "esp32-S3-mini",
+          "chip": "esp32s3",
+          "stage": "prod"
+        }
+      ]
+    },
+    "nuttx-lab": {
+      "manifest": "tools/fleet/nuttx-lab.yaml",
+      "selector": {
+        "os": "nuttx",
+        "site": "lab"
+      },
+      "os": {
+        "image": "registry.192.168.1.22.nip.io:5443/flightctl-mcu/fw:v0.9.7"
+      },
+      "applications": [
+        {
+          "name": "alarm",
+          "appType": "container",
+          "catalogItemRef": {
+            "item": "alarm",
+            "catalog": "mcu-lab",
+            "channel": "stable",
+            "version": "0.9.7"
+          }
+        }
+      ],
+      "alarmConfig": {
+        "threshold_c": 50,
+        "hysteresis_c": 1,
+        "sample_ms": 2000
+      },
+      "devices": [
+        {
+          "alias": "nordic-nrf7002-dk",
+          "board": "nrf7002dk"
+        }
+      ]
+    },
+    "zephyr-lab": {
+      "manifest": "tools/fleet/zephyr-lab.yaml",
+      "selector": {
+        "os": "zephyr",
+        "site": "lab"
+      },
+      "os": {
+        "image": "registry.192.168.1.22.nip.io:5443/flightctl-mcu/fw:v0.9.7"
+      },
+      "applications": [
+        {
+          "name": "alarm",
+          "appType": "container",
+          "envVars": {
+            "FC_ALLOW": "led0"
+          },
+          "catalogItemRef": {
+            "item": "alarm",
+            "catalog": "mcu-lab",
+            "channel": "stable",
+            "version": "0.9.7"
+          }
+        }
+      ],
+      "alarmConfig": {
+        "threshold_c": 40
+      },
+      "devices": [
+        {
+          "alias": "esp32-S3"
+        },
+        {
+          "alias": "pico-2w",
+          "board": "pico2w"
+        },
+        {
+          "alias": "st-nucleo-f767zi",
+          "board": "nucleo-f767zi"
+        }
+      ]
+    }
+  },
+  "labConfigurationAsOf": "2026-12-02"
 }

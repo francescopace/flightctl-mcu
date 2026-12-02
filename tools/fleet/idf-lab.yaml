@@ -1,6 +1,4 @@
-# Apply with tools/fleet/apply.sh tools/fleet/idf-lab.yaml, which fills
-# in ${REGISTRY}. The lab's boards pull from the registry's door with TLS:
-#   REGISTRY=$(cat .secrets/registry/host) tools/fleet/apply.sh tools/fleet/idf-lab.yaml
+# Apply with tools/fleet/apply.sh tools/fleet/idf-lab.yaml.
 # Example fleet: the boards with the ESP-IDF firmware, running the "line
 # temperature alarm" app. Each board selects its chip from the ESP-IDF firmware index.
 # Change threshold_c and re-apply: devices pick it up on the next long-poll,
@@ -16,9 +14,10 @@ metadata:
 spec:
   selector:
     # Flight Control fleets select on matchLabels only (matchExpressions
-    # is accepted but ignored). The firmware requests app=alarm at enrollment.
+    # is accepted but ignored). The fleet selects ESP-IDF devices provisioned for the lab.
     matchLabels:
-      app: alarm
+      site: lab
+      os: esp-idf
   # Firmware and config changes go to the canary first, then to the rest of
   # the fleet only if every canary device updated successfully.
   rolloutPolicy:
@@ -42,7 +41,11 @@ spec:
       applications:
         - name: alarm
           appType: container
-          image: ${REGISTRY}/flightctl-mcu/alarm:v0.9.7
+          catalogItemRef:
+            catalog: mcu-lab
+            item: alarm
+            version: "0.9.7"
+            channel: stable
           envVars:
             FC_ALLOW: "led0"
       config:
@@ -53,7 +56,7 @@ spec:
         - name: alarm
           inline:
             - path: /etc/fc-app/alarm.json
-              content: '{"threshold_c": 40, "hysteresis_c": 1, "sample_ms": 2000}'
+              content: '{"threshold_c": 60, "hysteresis_c": 1, "sample_ms": 2000}'
         # The device's and the apps' metrics to the Telemetry Gateway (docs/METRICS.md).
         - name: metrics
           inline:
