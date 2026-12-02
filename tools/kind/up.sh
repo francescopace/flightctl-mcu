@@ -7,7 +7,6 @@ source ../local-ip.sh
 
 HOST_IP="${1:-$(local_ip)}"
 FC_VERSION="${FC_VERSION:-1.4.1}"
-FC_NAMESPACE=flightctl
 FC_BASE_DOMAIN="${HOST_IP}.nip.io"
 
 kind get clusters | grep -qx flightctl || kind create cluster --name flightctl --config kind-flightctl.yaml
@@ -30,8 +29,7 @@ helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version v1.2
 kubectl wait --timeout=5m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
 kubectl apply -f gateway.yaml
 
-helm upgrade --install flightctl "oci://quay.io/flightctl/charts/flightctl:${FC_VERSION}" \
-  --namespace "${FC_NAMESPACE}" --create-namespace \
+python3 ./upgrade.py "$FC_VERSION" --install --create-namespace \
   --set global.baseDomain="${FC_BASE_DOMAIN}" \
   --set global.gateway.gatewayClassName=envoy-gateway \
   --set global.gateway.ports.http=80 \

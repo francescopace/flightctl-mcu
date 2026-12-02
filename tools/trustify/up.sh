@@ -43,7 +43,7 @@ curl -fsS --retry-all-errors --retry 120 --retry-delay 2 \
   echo "Trustify $VERSION did not become ready on port 8095" >&2
   exit 1
 }
-helm upgrade flightctl "oci://quay.io/flightctl/charts/flightctl:${FC_VERSION}" -n flightctl --reuse-values \
+python3 "$ROOT/tools/kind/upgrade.py" "$FC_VERSION" \
   --set vulnerabilityReporting.enabled=true --set vulnerabilityReporting.syncInterval=1m \
   --set vulnerabilityReporting.trustify.endpoint=http://fc-trustify:8080 \
   --set vulnerabilityReporting.trustify.auth.mode=none >/dev/null
