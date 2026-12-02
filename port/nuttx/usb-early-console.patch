@@ -1,0 +1,23 @@
+--- a/arch/risc-v/src/common/espressif/esp_usbserial.c
++++ b/arch/risc-v/src/common/espressif/esp_usbserial.c
+@@ -478,6 +478,16 @@
+ void esp_usbserial_write(char ch)
+ {
+-  while (!esp_txready(&g_uart_usbserial));
+-
+-  esp_send(&g_uart_usbserial, ch);
+-}
++  /* Early syslog runs before the agent and can run with IRQs masked.
++   * Allow one USB frame for the FIFO, even when the OS clock is stopped.
++   */
++  for (unsigned int usec = 0; usec < 1000; usec++)
++    {
++      if (esp_txready(&g_uart_usbserial))
++        {
++          esp_send(&g_uart_usbserial, ch);
++          return;
++        }
++
++      up_udelay(1);
++    }
++}

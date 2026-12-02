@@ -18,7 +18,6 @@
 #include <wireless/wapi.h>
 #endif
 #ifdef CONFIG_ARCH_CHIP_ESP32S3
-#include <nuttx/syslog/ramlog.h>
 #include "esp32s3_spiflash_mtd.h"
 #elif !defined(CONFIG_ARCH_ARM)
 #include "espressif/esp_spiflash_mtd.h"
@@ -28,6 +27,9 @@
 #include "fc_hw_nuttx.h"
 
 int fc_nuttx_storage_init(void);
+#ifdef CONFIG_FLIGHTCTL_SERIAL_LOG
+int fc_nuttx_attach_log(void);
+#endif
 #if defined(CONFIG_ESP32S3_APP_FORMAT_MCUBOOT) || defined(FC_ARM_PLATFORM)
 void fc_nuttx_start_trial(void);
 #endif
@@ -154,28 +156,14 @@ static int network(const char *ssid, const char *pass)
     return 0;
 }
 
-#ifdef CONFIG_ARCH_CHIP_ESP32S3
-static void attach_agent_log(void)
-{
-    /* The driver retains this aligned buffer across agent restarts. */
-    static uint32_t buffer[256];
-    const char *path = "/dev/fclog";
-    int fd = open(path, O_WRONLY);
-    if (fd < 0 && ramlog_register(path, (char *)buffer, sizeof(buffer)) == 0) {
-        fd = open(path, O_WRONLY);
-    }
-    if (fd >= 0) {
-        dup2(fd, STDOUT_FILENO);
-        dup2(fd, STDERR_FILENO);
-        close(fd);
-    }
-}
-#endif
-
 int main(int argc, char **argv)
 {
+#ifdef CONFIG_FLIGHTCTL_SERIAL_LOG
+    if (fc_nuttx_attach_log() < 0) {
+        return 1;
+    }
+#endif
 #ifdef CONFIG_ARCH_CHIP_ESP32S3
-    attach_agent_log();
     fc_nuttx_boot_reason();
 #endif
 #if defined(CONFIG_ESP32S3_APP_FORMAT_MCUBOOT) || defined(FC_ARM_PLATFORM)

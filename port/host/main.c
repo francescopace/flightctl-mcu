@@ -6,10 +6,13 @@
  *       --enroll-key .secrets/enroll.key [--signing-key .secrets/signing.pub] \
  *       [--data-dir DIR] [--label k=v]... [-v]
  */
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "fc_agent.h"
 
@@ -287,12 +290,34 @@ static char *read_file(const char *path)
     return buf;
 }
 
+/* Reopen terminal outputs on independent file descriptions. Setting
+ * O_NONBLOCK on an inherited descriptor also changes the caller's tty. */
+static int make_terminal_output_nonblocking(int fd)
+{
+    if (!isatty(fd)) return 0;
+    char path[PATH_MAX];
+    int tty = -1;
+    if (ttyname_r(fd, path, sizeof(path)) == 0) {
+        tty = open(path, O_WRONLY | O_NONBLOCK | O_NOCTTY | O_CLOEXEC);
+    }
+    if (tty < 0) tty = open("/dev/null", O_WRONLY | O_CLOEXEC);
+    if (tty < 0) return -1;
+    int rc = dup2(tty, fd);
+    close(tty);
+    return rc;
+}
+
 int main(int argc, char **argv)
 {
     const char *server = NULL, *ca = NULL, *cert = NULL, *key = NULL, *signing = NULL;
     const char *data_dir = "build/host-data";
     const char *labels[33] = {0};
     int nlabels = 0, debug = 0;
+
+    if (make_terminal_output_nonblocking(STDOUT_FILENO) < 0 ||
+        make_terminal_output_nonblocking(STDERR_FILENO) < 0) {
+        return 1;
+    }
 
     for (int i = 1; i < argc; i++) {
         const char *v = i + 1 < argc ? argv[i + 1] : NULL;

@@ -6,6 +6,9 @@ ifneq ($(filter y,$(CONFIG_ARCH_CHIP_ESP32C3) $(CONFIG_ARCH_CHIP_ESP32C5) $(CONF
 STACKSIZE = 14336
 endif
 MAINSRC = main.c
+ifeq ($(CONFIG_FLIGHTCTL_SERIAL_LOG),y)
+CSRCS += fc_serial_log.c
+endif
 VPATH += $(FC_ROOT)/port/nuttx
 arch_src := $(TOPDIR)/arch/$(subst ",,$(CONFIG_ARCH))/src
 CFLAGS += -I$(FC_ROOT)/core/include -I$(FC_ROOT)/third_party/cjson -I$(arch_src)/chip -I$(arch_src)/common

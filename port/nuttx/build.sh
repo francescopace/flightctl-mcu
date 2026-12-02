@@ -96,6 +96,12 @@ if [[ "$chip" == esp32c5 ]]; then
     python3 "$FC_ROOT/port/nuttx/c5/prepare.py" kernel "$PWD"
     overrides+=("$FC_ROOT/port/nuttx/c5/config")
 fi
+if [[ "$arch" == risc-v ]]; then
+    patch="$FC_ROOT/port/nuttx/usb-early-console.patch"
+    if ! git apply --reverse --check "$patch" 2>/dev/null; then
+        git apply "$patch"
+    fi
+fi
 board="boards/$arch/$chip/$board_name/configs"
 mkdir -p "$board/flightctl"
 # Merge the board's Wi-Fi defaults and our overrides before resolving dependencies.
@@ -115,7 +121,21 @@ if ! cmp -s "$board/flightctl/defconfig" .fc-defconfig; then
     cp "$board/flightctl/defconfig" .fc-defconfig
 fi
 init_dir="boards/$arch/$chip/common/src/etc/init.d"
-if [[ "$chip" == esp32s3 ]]; then
+if grep -Fxq 'CONFIG_SYSTEM_NXINIT=y' .config; then
+    # Unlike the S3, the RISC-V boards list only the NSH scripts in ROMFS.
+    romfs_defs="boards/$arch/$chip/common/src/Make.defs"
+    if ! grep -Fq 'etc/init.d/init.rc' "$romfs_defs"; then
+        cat >> "$romfs_defs" <<'EOF'
+
+ifeq ($(CONFIG_SYSTEM_NXINIT),y)
+  RCSRCS += etc/init.d/init.rc
+endif
+EOF
+    fi
+    # Older RISC-V builds launched the agent from the NSH startup script.
+    if grep -Fxq 'flightctl &' "$init_dir/rcS"; then
+        sed -i '/^flightctl &$/d' "$init_dir/rcS"
+    fi
     install -m 644 "$FC_ROOT/port/nuttx/init.rc" "$init_dir/init.rc"
 elif ! grep -Fxq 'flightctl &' "$init_dir/rcS"; then
     echo 'flightctl &' >> "$init_dir/rcS"

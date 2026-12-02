@@ -9,6 +9,16 @@ config FLIGHTCTL_SERIAL_NETWORK
 	  Reserve the UART for the link to stlink-network.py --link ipv4.
 	  The peer supplies DNS and routes traffic to Flight Control.
 
+config FLIGHTCTL_SERIAL_LOG
+	bool
+	depends on FLIGHTCTL
+	default y if SERIAL_CONSOLE || CDCACM_CONSOLE || PL2303_CONSOLE
+	default y if RPMSG_UART_CONSOLE || RPMSG_UART_RAW_CONSOLE
+	select RAMLOG
+	help
+	  Buffer agent stdout and stderr independently of the serial console.
+	  A separate reader forwards the most recent output to /dev/console.
+
 config FLIGHTCTL_SLIP_DEVICE
 	string "Dedicated SLIP serial device"
 	depends on FLIGHTCTL_SERIAL_NETWORK
