@@ -3,9 +3,15 @@ service console sh
     restart_period 1000
 
 service agent flightctl
+    console /dev/null
+    restart_period 5000
+
+/* Only the log reader may wait for a host to drain USB Serial/JTAG. */
+service usb-log sh -c "cat /dev/fclog"
     console
     restart_period 5000
 
 on init
     start console
     start agent
+    start usb-log
