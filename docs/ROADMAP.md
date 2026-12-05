@@ -20,7 +20,7 @@ The remaining upstream dependency for v1.0.0 is enrollment with an RSA device ke
 ### Firmware
 
 - Support opt-in coredump uploads after reboot to an operator-selected destination. Test that a device that opted in delivers its dump there after reboot and that other devices upload none.
-- Evaluate fleet-scheduled sleep, RTC/GPIO/timer wakeups and status after the [disconnect timeout](FLIGHTCTL-LIMITATIONS.md#5-fixed-5-minute-disconnect-timeout-devicedisconnectedtimeout). Record the status Flight Control shows for a device that sleeps past the timeout, for each wakeup source.
+- Evaluate fleet-scheduled sleep, RTC/GPIO/timer wakeups and status after the [disconnect timeout](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100). Record the status Flight Control shows for a device that sleeps past the timeout, for each wakeup source.
 
 ### App runtime
 

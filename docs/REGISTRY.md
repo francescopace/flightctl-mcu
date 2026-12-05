@@ -116,7 +116,7 @@ Make subsequent changes in Git.
 
 ## Changing the registry address
 
-Changing the registry address in `os.image` triggers a firmware download and reboot even if the image is identical. Publish a [delta from the running release](DELTA-UPDATES.md#publishing-a-release-with-deltas) before changing the fleet. [Image reference comparison](FLIGHTCTL-LIMITATIONS.md#10-the-server-compares-osimage-only-as-a-string)
+Changing the registry address in `os.image` triggers a firmware download and reboot even if the image is identical. Publish a [delta from the running release](DELTA-UPDATES.md#publishing-a-release-with-deltas) before changing the fleet. [Image reference comparison](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100)
 
 ## Memory
 

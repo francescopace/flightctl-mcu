@@ -47,7 +47,7 @@ Log in to `http://ui.<your-ip>.nip.io:8080` with the same token. Under **Softwar
 
 Images live in the separate `fc-registry` Docker volume. If it was deleted, publish the tags you need in step 6.
 
-Apply the fleet’s label mapping to keep heap and traffic counters out of device labels. [Label sync](FLIGHTCTL-LIMITATIONS.md#11-a-change-in-the-status-is-a-label-event)
+Apply the fleet’s label mapping to keep heap and traffic counters out of device labels. [Label sync](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100)
 
 ```bash
 tools/fleet/apply.sh tools/fleet/labelsync-custom-info.yaml
@@ -173,7 +173,7 @@ flightctl get "device/${DEVICE:?set the enrolled device name}" -o yaml
 
 Compare `status.os.image` with the device’s `spec.os.image` and `status.os.imageDigest` with the published firmware **index** digest. Check that `status.config.renderedVersion` matches the `device-controller/renderedVersion` annotation and that `status.applications` lists `alarm` as `Running` and ready `1/1`. To verify the exact app tag, find the agent's `app alarm running (...)` line in the [device log](CONSOLE.md#the-log).
 
-A disconnected device can still have a valid firmware report from before it lost contact. Check its latest `DeviceConnected` and `DeviceDisconnected` events separately from its installed version. [Connection timeout](FLIGHTCTL-LIMITATIONS.md#5-fixed-5-minute-disconnect-timeout-devicedisconnectedtimeout)
+A disconnected device can still have a valid firmware report from before it lost contact. Check its latest `DeviceConnected` and `DeviceDisconnected` events separately from its installed version. [Connection timeout](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100)
 
 ```sh
 flightctl get events --field-selector "involvedObject.name=$DEVICE"

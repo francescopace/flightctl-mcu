@@ -43,7 +43,7 @@ The device view groups findings by severity. The security overview lists affecte
 
 ## What was verified with a test advisory
 
-On kind with Flight Control 1.4.0 and Trustify 0.4.12, the server found all three Zephyr release SBOMs by digest. A synthetic OSV advisory for mbedTLS 4.1.1 appeared in device, fleet and organization views within a minute. Trustify required a CVE alias. Withdrawing the advisory exposed [a server reconciliation limit](FLIGHTCTL-LIMITATIONS.md#13-a-withdrawn-advisory-stays-on-the-devices). The withdrawn advisory remained after two syncs and disappeared from the device's list only after it moved to another release.
+On kind with Flight Control 1.4.0 and Trustify 0.4.12, the server found all three Zephyr release SBOMs by digest. A synthetic OSV advisory for mbedTLS 4.1.1 appeared in device, fleet and organization views within a minute. Trustify required a CVE alias. Withdrawing the advisory exposed [a server reconciliation limit](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100). The withdrawn advisory remained after two syncs and disappeared from the device's list only after it moved to another release.
 
 `tools/trustify/up.sh` installed Trustify 0.4.12 when these checks ran. It installs 0.4.21 now.
 

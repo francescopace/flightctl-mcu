@@ -87,7 +87,7 @@ The three traffic tables were measured with telemetry off. The first two compare
 - **Periodic full status**: the agent sends its full status periodically, with PUT.
 - **Changed sections**: the agent sends only the sections that changed, with PATCH.
 
-Physical ESP32-C3 Mini with `alarm`, ESP-IDF 6.1.1, Flight Control 1.4.0, 120 s status interval and 19 listed console requests. Counters cover both directions over TCP/TLS for six minutes, including the five-minute refresh. The app stayed running with zero restarts. [Console session lifetime](FLIGHTCTL-LIMITATIONS.md#14-a-console-session-whose-user-left-before-the-device-came-stays-listed)
+Physical ESP32-C3 Mini with `alarm`, ESP-IDF 6.1.1, Flight Control 1.4.0, 120 s status interval and 19 listed console requests. Counters cover both directions over TCP/TLS for six minutes, including the five-minute refresh. The app stayed running with zero restarts. [Console session lifetime](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100)
 
 | Workload | Status reporting | Rendered GETs | Status writes | Sent (B) | Received (B) | Total (B) | Traffic saved (%) |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -114,7 +114,7 @@ With periodic full status and telemetry off:
 | Zephyr S3 | No apps or console commands during sampling | — | 16 | 563 |
 | ESP-IDF C3 | `alarm`, device spec returned immediately on each poll | — | 11 | 752 |
 
-Reconciliation events on a simulated device with no app and one status report per minute, before and after the changes described under [A change in the status is a label event](FLIGHTCTL-LIMITATIONS.md#11-a-change-in-the-status-is-a-label-event):
+Reconciliation events on a simulated device with no app and one status report per minute, before and after the changes described under [A change in the status is a label event](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100):
 
 | Window (min) | Events before | Events after |
 |---:|---:|---:|

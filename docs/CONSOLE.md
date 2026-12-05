@@ -104,7 +104,7 @@ The console recognizes the subset of shell syntax used by the Flight Control 1.4
 
 When a session appears in `spec.consoles`, the device opens a gRPC stream (`flightctl.v1.RouterService/Stream`) on its existing HTTP/2 connection. The server forwards stdin, stdout and exit status using `v5.channel.k8s.io`.
 
-A failed stream open is retryable. Once opened, the agent remembers the session before executing its command. The last 64 IDs survive reboot, so a listed command cannot replay. The device polls faster while a session is active, and slows down once only remembered sessions have been listed for a minute. [Limits](#limits) · [Stale console sessions](FLIGHTCTL-LIMITATIONS.md#14-a-console-session-whose-user-left-before-the-device-came-stays-listed)
+A failed stream open is retryable. Once opened, the agent remembers the session before executing its command. The last 64 IDs survive reboot, so a listed command cannot replay. The device polls faster while a session is active, and slows down once only remembered sessions have been listed for a minute. [Limits](#limits) · [Stale console sessions](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100)
 
 ## Limits
 

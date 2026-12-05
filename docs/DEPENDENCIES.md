@@ -85,7 +85,7 @@ The serial bridges for the NUCLEO-F767ZI and nRF7002-DK use gvproxy, listed unde
 
 | Dependency | Version | Set in | Notes |
 |---|---|---|---|
-| [Flight Control](https://github.com/flightctl/flightctl) (service and CLI) | 1.4.1 | `FC_VERSION` in `tools/kind/up.sh` and `tools/trustify/up.sh`, `FLIGHTCTL_VERSION` in the E2E workflow | The fleet maps only stable device fields to labels. [Label sync](FLIGHTCTL-LIMITATIONS.md#11-a-change-in-the-status-is-a-label-event) |
+| [Flight Control](https://github.com/flightctl/flightctl) (service and CLI) | 1.4.1 | `FC_VERSION` in `tools/kind/up.sh` and `tools/trustify/up.sh`, `FLIGHTCTL_VERSION` in the E2E workflow | The fleet maps only stable device fields to labels. [Label sync](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100) |
 | Envoy Gateway | 1.2.8 | `tools/kind/up.sh` | Routes device and CLI traffic to Flight Control in the kind end-to-end tests. |
 | [esp-emulator](https://github.com/espressif/esp-emulator) | 1.2.0 | `ESP_EMU_VERSION` in `ci.yml` and `e2e.yml` | The emulator and its virtual peripherals are checked against the release's SHA-256 sums. |
 | OCI registry | `registry:3` | `tools/registry/up.sh` | The tested image reports Distribution 3.1.2. |
