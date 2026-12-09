@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,13 +51,15 @@ int fc_port_kv_get(const char *key, char **out, size_t *len)
     if (f == NULL) {
         return errno == ENOENT ? FC_KV_MISSING : -1;
     }
-    long n;
-    if (fseek(f, 0, SEEK_END) != 0 || (n = ftell(f)) < 0 || fseek(f, 0, SEEK_SET) != 0) {
+    struct stat st;
+    if (fstat(fileno(f), &st) != 0 || !S_ISREG(st.st_mode) ||
+        st.st_size < 0 || (uintmax_t)st.st_size >= SIZE_MAX) {
         fclose(f);
         return -1;
     }
-    char *buf = malloc((size_t)n + 1);
-    if (buf == NULL || fread(buf, 1, (size_t)n, f) != (size_t)n) {
+    size_t n = (size_t)st.st_size;
+    char *buf = malloc(n + 1);
+    if (buf == NULL || fread(buf, 1, n, f) != n) {
         free(buf);
         fclose(f);
         return -1;
@@ -64,7 +67,7 @@ int fc_port_kv_get(const char *key, char **out, size_t *len)
     fclose(f);
     buf[n] = '\0';
     *out = buf;
-    *len = (size_t)n;
+    *len = n;
     return 0;
 }
 

@@ -116,9 +116,8 @@ if(FC_FUZZ)
     target_link_libraries(fuzz_agent PRIVATE vmlib)
 endif()
 
-# Unit tests: cmake -DFC_UNIT=ON ..., then ctest. Each test is one executable
-# that includes the source it tests and runs on the in-memory port
-# (tests/unit/port_stub.c). FC_SANITIZE=ON adds AddressSanitizer and UBSan.
+# Unit tests: cmake -DFC_UNIT=ON ..., then ctest. Core tests run on the
+# in-memory port (tests/unit/port_stub.c). FC_SANITIZE=ON adds ASan and UBSan.
 option(FC_UNIT "Build the unit tests" OFF)
 option(FC_SANITIZE "Build the unit tests with sanitizers" OFF)
 if(FC_UNIT)
@@ -127,7 +126,13 @@ if(FC_UNIT)
     target_sources(vmlib PRIVATE tests/unit/wasm_checkpoint.c)
     enable_testing()
     function(fc_unit name)
-        add_executable(${name} tests/unit/${name}.c tests/unit/port_stub.c ${ARGN})
+        cmake_parse_arguments(TEST "HOST_PORT" "" "" ${ARGN})
+        if(TEST_HOST_PORT)
+            set(port port/host/fc_port_host.c)
+        else()
+            set(port tests/unit/port_stub.c)
+        endif()
+        add_executable(${name} tests/unit/${name}.c ${port} ${TEST_UNPARSED_ARGUMENTS})
         target_include_directories(${name} PRIVATE core/include core/src third_party/cjson tests/unit
                                    ${WAMR_ROOT_DIR}/core/iwasm/include)
         target_compile_definitions(${name} PRIVATE CJSON_NESTING_LIMIT=32)
@@ -139,6 +144,7 @@ if(FC_UNIT)
         target_link_libraries(${name} PRIVATE MbedTLS::mbedtls MbedTLS::mbedx509 MbedTLS::tfpsacrypto Threads::Threads)
         add_test(NAME ${name} COMMAND ${name})
     endfunction()
+    fc_unit(test_host_kv HOST_PORT core/src/fc_log.c third_party/cjson/cJSON.c)
     fc_unit(test_http third_party/cjson/cJSON.c)
     fc_unit(test_oci third_party/cjson/cJSON.c ${DELTA_SRCS})
     fc_unit(test_identity core/src/fc_identity.c core/src/fc_http.c third_party/cjson/cJSON.c)
