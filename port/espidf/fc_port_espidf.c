@@ -680,10 +680,13 @@ int fc_port_espidf_revoke_secure_boot_key(int index)
 }
 #endif
 
-void fc_port_ota_confirm(void)
+int fc_port_ota_confirm(void)
 {
-    esp_ota_mark_app_valid_cancel_rollback();
+    if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) {
+        return -1;
+    }
     revoke_older_keys();
+    return 0;
 }
 
 void fc_port_ota_rollback(void)

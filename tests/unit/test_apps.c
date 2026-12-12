@@ -2671,6 +2671,49 @@ static void test_catalog_commit(void)
     CHECK(!stub_kv(key));
 }
 
+/* FactoryReset applies an empty list directly. One app is running and
+ * the other still waits in the catalog for descriptor memory. */
+static void test_remove_all_retries_catalog_failure(void)
+{
+    const char *apps[] = {"first", "reg/app:v1", NULL, "second", "reg/app:v2", NULL, NULL};
+    char err[160], first[64], second[64];
+    int retry;
+    CHECK_INT(apply_apps(apps, err, sizeof(err)), 0);
+    wasm_key("first", find("first")->module_slot, first, sizeof(first));
+    wasm_key("second", find("second")->module_slot, second, sizeof(second));
+    f_slots_left = 1;
+    power_cycle();
+    CHECK(find("first") && waiting_slot("second"));
+
+    f_catalog_failure = true;
+    CHECK_INT(fc_apps_apply(NULL, err, sizeof(err), &retry), -1);
+    CHECK_INT(retry, 1);
+    CHECK_CONTAINS(err, "cannot store the app catalog");
+    CHECK(find("first") && waiting_slot("second"));
+    CHECK(stub_kv(first) && stub_kv(second));
+
+    /* A reboot before the retry must still find both installations. */
+    f_slots_left = 1;
+    power_cycle();
+    CHECK(find("first") && waiting_slot("second"));
+
+    /* A failed sync can expose the empty catalog before the retry. */
+    f_catalog_visible = true;
+    CHECK_INT(fc_apps_apply(NULL, err, sizeof(err), &retry), -1);
+    CHECK_INT(retry, 1);
+    CHECK_STR(stub_kv(KV_APPS), "[]");
+    CHECK(find("first") && waiting_slot("second"));
+    f_catalog_failure = f_catalog_visible = false;
+    CHECK_INT(fc_apps_apply(NULL, err, sizeof(err), &retry), 0);
+    CHECK_INT(retry, 0);
+    CHECK(!find("first") && !find("second") && !s_restore);
+    CHECK(!stub_kv(first) && !stub_kv(second));
+    CHECK_STR(stub_kv(KV_APPS), "[]");
+    f_slots_left = -1;
+    power_cycle();
+    CHECK(!find("first") && !find("second") && !s_restore);
+}
+
 static void test_legacy_catalog_update(void)
 {
     const char legacy[] = "[{\"name\":\"app\",\"image\":\"reg/app:v1\",\"env\":\"{}\"}]";
@@ -3140,6 +3183,7 @@ int main(void)
     RUN(test_heap_floor);
     RUN(test_deferred_start);
     RUN(test_catalog_commit);
+    RUN(test_remove_all_retries_catalog_failure);
     RUN(test_legacy_catalog_update);
     RUN(test_slot_lifetime);
     RUN(test_primary_gets_memory_first);

@@ -277,7 +277,7 @@ int fc_port_ota_write(void *handle, const void *data, size_t len) { return -1; }
 int fc_port_ota_end(void *handle, int commit) { return -1; }
 int fc_port_fw_read(size_t off, void *buf, size_t len) { return -1; }
 int fc_port_ota_pending_verify(void) { return 0; }
-void fc_port_ota_confirm(void) {}
+int fc_port_ota_confirm(void) { return -1; }
 void fc_port_ota_rollback(void) {}
 #endif
 void fc_port_reboot(void)

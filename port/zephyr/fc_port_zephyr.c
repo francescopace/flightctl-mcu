@@ -914,15 +914,8 @@ int fc_port_ota_pending_verify(void)
     return !boot_is_img_confirmed();
 }
 
-void fc_port_ota_confirm(void)
-{
-    int rc = boot_write_img_confirmed();
-    if (rc != 0 || !boot_is_img_confirmed()) {
-        fc_port_log(FC_LOG_ERROR, "ota: cannot confirm the running image (%d): the next boot goes back", rc);
-    }
-}
-
-/* An image that was not confirmed is swapped back by MCUboot at the next boot. */
+/* fc_trial_zephyr.c confirms the image or resets on expiry. MCUboot
+ * swaps an unconfirmed image back at the next boot. */
 void fc_port_ota_rollback(void)
 {
     fc_port_reboot();
@@ -954,7 +947,7 @@ int fc_port_ota_pending_verify(void)
     return 0;
 }
 
-void fc_port_ota_confirm(void) {}
+int fc_port_ota_confirm(void) { return -1; }
 
 void fc_port_ota_rollback(void) {}
 #endif

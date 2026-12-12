@@ -29,6 +29,7 @@ int stub_hwkey_bits;
 int stub_hwkey_seal_fails;
 int stub_hwkey_seals;
 int stub_kv_set_fails, stub_kv_get_fails, stub_kv_del_fails;
+const char *stub_kv_get_fail_key;
 
 static entry_t *find(entry_t *t, const char *key, int create)
 {
@@ -76,6 +77,7 @@ void stub_reset(void)
     fc_port_hwkey_forget();
     stub_ota_enabled = 0;
     stub_ota_pending_verify = 0;
+    stub_ota_confirm_result = stub_ota_rollbacks = 0;
     stub_ota_len = 0;
     stub_ota_commits = stub_ota_aborts = stub_ota_end_result = 0;
     stub_fw = NULL;
@@ -86,6 +88,7 @@ void stub_reset(void)
     stub_hwkey_seal_fails = 0;
     stub_hwkey_seals = 0;
     stub_kv_set_fails = stub_kv_get_fails = stub_kv_del_fails = 0;
+    stub_kv_get_fail_key = NULL;
 }
 
 const char *stub_kv(const char *key)
@@ -102,7 +105,7 @@ const char *stub_file(const char *path)
 
 int fc_port_kv_get(const char *key, char **out, size_t *len)
 {
-    if (stub_kv_get_fails) {
+    if (stub_kv_get_fails || (stub_kv_get_fail_key && strcmp(key, stub_kv_get_fail_key) == 0)) {
         return -1;
     }
     entry_t *e = find(s_kv, key, 0);
@@ -317,14 +320,25 @@ int fc_port_fw_read(size_t off, void *buf, size_t len)
     memcpy(buf, stub_fw + off, len);
     return 0;
 }
-int stub_ota_pending_verify;
+int stub_ota_pending_verify, stub_ota_confirm_result, stub_ota_rollbacks;
 
 int fc_port_ota_pending_verify(void)
 {
     return stub_ota_pending_verify;
 }
-void fc_port_ota_confirm(void) {}
-void fc_port_ota_rollback(void) {}
+int fc_port_ota_confirm(void)
+{
+    if (stub_ota_confirm_result == 0) {
+        stub_ota_pending_verify = 0;
+    }
+    return stub_ota_confirm_result;
+}
+
+void fc_port_ota_rollback(void)
+{
+    stub_ota_rollbacks++;
+    fc_port_reboot();
+}
 
 void fc_port_reboot(void)
 {

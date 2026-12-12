@@ -266,6 +266,59 @@ static void a_corrupt_key_is_an_error(void)
     CHECK(fc_identity_load(&id) != 0);
 }
 
+static void a_failed_key_read_preserves_the_device(void)
+{
+    stub_reset();
+    fc_port_kv_set("device.key", s_vector_key, strlen(s_vector_key));
+    fc_identity_t id = {0};
+    stub_kv_get_fail_key = "device.key";
+    CHECK_INT(fc_identity_load(&id), FC_IDENTITY_RETRY);
+    fc_identity_free(&id);
+    /* A port that can seal keys must also keep the existing software key. */
+    stub_hwkey_bits = FC_HWKEY_ECDSA_P256;
+    CHECK_INT(fc_identity_load(&id), FC_IDENTITY_RETRY);
+    fc_identity_free(&id);
+    CHECK_INT(stub_hwkey_seals, 0);
+    CHECK(stub_kv("device.csr") == NULL);
+    stub_kv_get_fail_key = NULL;
+    CHECK_INT(fc_identity_load(&id), 0);
+    CHECK_STR(id.name, VECTOR_NAME);
+    fc_identity_free(&id);
+}
+
+static void a_failed_csr_read_preserves_the_sealed_key(void)
+{
+    stub_reset();
+    stub_hwkey_bits = FC_HWKEY_ECDSA_P256;
+    fc_identity_t first = {0}, id = {0};
+    CHECK_INT(fc_identity_load(&first), 0);
+    stub_kv_get_fail_key = "device.csr";
+    CHECK_INT(fc_identity_load(&id), FC_IDENTITY_RETRY);
+    fc_identity_free(&id);
+    CHECK(stub_kv("device.key") == NULL);
+    CHECK_STR(stub_kv("device.csr"), first.csr_pem);
+    CHECK_INT(stub_hwkey_seals, 1);
+    stub_kv_get_fail_key = NULL;
+    CHECK_INT(fc_identity_load(&id), 0);
+    CHECK_STR(id.name, first.name);
+    CHECK_INT(id.hw_key, 1);
+    fc_identity_free(&id);
+    fc_identity_free(&first);
+}
+
+static void a_corrupt_csr_is_an_error(void)
+{
+    stub_reset();
+    stub_hwkey_bits = FC_HWKEY_ECDSA_P256;
+    fc_port_kv_set("device.csr", "bad", 3);
+    fc_identity_t id = {0};
+    CHECK_INT(fc_identity_load(&id), -1);
+    CHECK_INT(stub_hwkey_seals, 0);
+    CHECK(stub_kv("device.key") == NULL);
+    CHECK_STR(stub_kv("device.csr"), "bad");
+    fc_identity_free(&id);
+}
+
 int main(void)
 {
     psa_crypto_init();
@@ -279,6 +332,9 @@ int main(void)
     RUN(a_new_key_is_stored_and_reused);
     RUN(forgetting_the_key_makes_a_new_device);
     RUN(a_corrupt_key_is_an_error);
+    RUN(a_failed_key_read_preserves_the_device);
+    RUN(a_failed_csr_read_preserves_the_sealed_key);
+    RUN(a_corrupt_csr_is_an_error);
     RUN(an_rsa_key_gives_the_known_name);
     RUN(a_new_rsa_key_goes_to_the_hardware);
     RUN(a_new_ecdsa_key_goes_to_the_hardware);

@@ -11,6 +11,7 @@
 #include "fc_hw.h"
 
 #define FC_AGENT_VERSION "flightctl-mcu/0.9.7"
+#define FC_OTA_VERIFY_DEFAULT_S 150
 
 #ifdef __cplusplus
 extern "C" {

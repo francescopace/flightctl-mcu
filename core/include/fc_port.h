@@ -114,8 +114,10 @@ int fc_port_remove_file(const char *path);
  *   FC_OTA_TOO_OLD for one below the security version the device holds
  *   (anti-rollback).
  * fc_port_ota_pending_verify: 1 while the running image is new and must be
- *   confirmed (fc_port_ota_confirm) or it is rolled back on the next reset;
- *   fc_port_ota_rollback marks it bad and reboots into the previous image.
+ *   confirmed or it is rolled back on the next reset.
+ * fc_port_ota_confirm: 0 once the bootloader will keep the running image,
+ *   -1 on failure. The core retains the pending update and requests rollback.
+ * fc_port_ota_rollback marks it bad and reboots into the previous image.
  * Ports without OTA return -1 from fc_port_ota_begin.
  * fc_port_fw_read: `len` bytes of the running image at `off`, as it was
  *   downloaded (0), for updates that come as a delta from it; -1 when the
@@ -128,7 +130,7 @@ int fc_port_ota_write(void *handle, const void *data, size_t len);
 int fc_port_ota_end(void *handle, int commit);
 int fc_port_fw_read(size_t off, void *buf, size_t len);
 int fc_port_ota_pending_verify(void);
-void fc_port_ota_confirm(void);
+int fc_port_ota_confirm(void);
 void fc_port_ota_rollback(void);
 void fc_port_reboot(void);
 

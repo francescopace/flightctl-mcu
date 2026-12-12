@@ -64,10 +64,6 @@
 #define CONSOLE_STALE_AFTER_S 60
 #define CONSOLE_STALE_POLL_S 15
 #define RETRY_DELAY_S 10
-/* A new firmware must reach Flight Control (one accepted status update)
- * within this time, or it is rolled back to the previous image
- * (fc_agent_config_t.ota_verify_timeout_s overrides it). */
-#define OTA_VERIFY_TIMEOUT_S 150
 /* A pending status that cannot be delivered, or an idle device with no
  * rendered replies, for this long triggers recovery. */
 #define STATUS_STALL_REBOOT_S 600
@@ -605,11 +601,15 @@ static void decommission_step(agent_t *a)
 {
     if (a->decom_reported == DECOM_STARTED) {
         if (strcmp(a->decom_target, "FactoryReset") == 0) {
-            cJSON *none = cJSON_CreateArray();
-            char err[160];
+            /* A failed catalog read at boot can leave the runtime uninitialized.
+             * Retry it without starting the very apps we need to remove. */
+            fc_apps_hold_saved(1);
+            char err[160] = "cannot load the app catalog";
             int retry;
-            fc_apps_apply(none, err, sizeof(err), &retry);
-            cJSON_Delete(none);
+            if (fc_apps_init() != 0 || fc_apps_apply(NULL, err, sizeof(err), &retry) != 0 || retry) {
+                fc_port_log(FC_LOG_WARN, "decommissioning: cannot remove apps (%s), trying again", err);
+                return;
+            }
         }
         pthread_mutex_lock(&a->lock);
         a->decom = DECOM_COMPLETED;
@@ -630,15 +630,26 @@ static void decommission_step(agent_t *a)
 
 /* At boot: a device that was decommissioned does not enroll again. Its
  * storage has to be erased first (it holds the marker). */
-static int decommissioned_at_boot(void)
+static int decommissioned_at_boot(const fc_agent_config_t *cfg)
 {
-    char target[16] = "";
-    kv_load_str(KV_DECOMMISSIONED, target, sizeof(target));
-    if (target[0] == '\0') {
+    char *target = NULL;
+    size_t len;
+    int rc = fc_port_kv_get(KV_DECOMMISSIONED, &target, &len);
+    if (rc == FC_KV_MISSING) {
         return 0;
     }
+    if (rc != 0) {
+        fc_port_log(FC_LOG_ERROR, "cannot read decommissioning marker");
+        return -1;
+    }
+    int keep_apps = strcmp(target, "Unenroll") == 0;
     decommission_wipe(); /* again: a reboot may have cut it short */
     fc_port_log(FC_LOG_WARN, "decommissioned (%s): not enrolling. To enroll it again, erase its storage", target);
+    free(target);
+    /* Earlier firmware could leave a catalog behind after FactoryReset. */
+    if (keep_apps && fc_agent_apps_start(cfg) == 0) {
+        fc_apps_start_saved();
+    }
     return 1;
 }
 
@@ -815,11 +826,17 @@ done:
     return result;
 }
 
-static void status_accepted(agent_t *a)
+static int update_status(agent_t *a)
 {
-    if (a->verifying) {
-        /* The new firmware reached Flight Control: keep it. */
-        fc_port_ota_confirm();
+    int result = report_status(a);
+    if (result == STATUS_ACCEPTED && a->verifying) {
+        /* Keep the pending record for the previous image if the bootloader
+         * cannot commit this one. The spec thread must stay in wait_confirmed. */
+        if (fc_port_ota_confirm() != 0) {
+            fc_port_log(FC_LOG_ERROR, "cannot confirm firmware %s: rolling back", a->os_image);
+            fc_port_ota_rollback();
+            return STATUS_FAILED;
+        }
         kv_store_str(KV_OS_IMAGE, a->os_image);
         kv_store_str(KV_OS_DIGEST, a->os_digest);
         fc_port_kv_del(KV_OS_PENDING);
@@ -832,7 +849,12 @@ static void status_accepted(agent_t *a)
         fc_port_log(FC_LOG_INFO, "firmware %s confirmed", a->os_image);
         request_status(a); /* now report the new rendered version */
     }
-    decommission_step(a);
+    /* An unchanged status was already accepted. Retry local work such as
+     * removing the apps or persisting the wipe marker without another PUT. */
+    if (result != STATUS_FAILED) {
+        decommission_step(a);
+    }
+    return result;
 }
 
 static void wake_status(agent_t *a, int urgent)
@@ -1628,7 +1650,7 @@ static void *status_thread(void *arg)
          * app change (grouped), or a certificate renewal. */
         pthread_mutex_lock(&a->lock);
         while (last_check != 0) {
-            int saved_delay = fc_apps_saved_delay_s();
+            int saved_delay = a->decom == DECOM_NONE ? fc_apps_saved_delay_s() : -1;
             if (saved_delay == 0 && !a->applying && !a->downloading && a->turn_depth == 0) {
                 a->starting_saved = 1;
                 pthread_mutex_unlock(&a->lock);
@@ -1714,13 +1736,7 @@ static void *status_thread(void *arg)
         if (!decommissioning) {
             renew_cert_if_due(a);
         }
-        int result = report_status(a);
-        if (result == STATUS_ACCEPTED) {
-            status_accepted(a);
-        } else if (result == STATUS_UNCHANGED && a->decom_reported == DECOM_COMPLETED) {
-            /* The server has Completed already; retry a failed local wipe marker. */
-            decommission_step(a);
-        }
+        int result = update_status(a);
         pthread_mutex_lock(&a->lock);
         a->putting = 0;
         pthread_cond_broadcast(&a->status_sent);
@@ -2433,7 +2449,7 @@ static void resume_firmware_update(agent_t *a)
         kv_load_str(KV_OS_PENDING_DIGEST, a->os_digest, sizeof(a->os_digest));
         a->verifying = 1;
         a->verify_deadline = time(NULL) + (a->cfg->ota_verify_timeout_s > 0 ? a->cfg->ota_verify_timeout_s
-                                                                            : OTA_VERIFY_TIMEOUT_S);
+                                                                            : FC_OTA_VERIFY_DEFAULT_S);
         kv_load_str(KV_PREV_RENDERED, a->reported_rendered, sizeof(a->reported_rendered));
         fc_port_log(FC_LOG_INFO, "running new firmware %s: confirming once Flight Control is reached", pending);
         return;
@@ -2478,15 +2494,23 @@ int fc_agent_run(const fc_agent_config_t *cfg)
     pthread_cond_init(&a.status_wake, NULL);
     pthread_cond_init(&a.status_sent, NULL);
 
-    if (decommissioned_at_boot()) {
-        /* Unmanaged: the apps go on (Unenroll), nothing talks to the server. */
-        fc_agent_apps_start(cfg);
-        fc_apps_start_saved();
+    int decommissioned;
+    while ((decommissioned = decommissioned_at_boot(cfg)) < 0) {
+        sleep(RETRY_DELAY_S);
+    }
+    if (decommissioned) {
         for (;;) {
             sleep(3600);
         }
     }
-    if (fc_http_global_init() != 0 || fc_identity_load(&a.id) != 0) {
+    if (fc_http_global_init() != 0) {
+        return -1;
+    }
+    int identity;
+    while ((identity = fc_identity_load(&a.id)) == FC_IDENTITY_RETRY) {
+        sleep(RETRY_DELAY_S);
+    }
+    if (identity != 0) {
         return -1;
     }
     fc_apps_set_device(a.id.name);

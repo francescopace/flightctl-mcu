@@ -162,12 +162,14 @@ const char *fc_oci_delta_outcome(const char **reason)
     return s_delta_outcome;
 }
 
+static int s_init_fails;
+
 int fc_apps_init(void)
 {
-    return 0;
+    return s_init_fails ? -1 : 0;
 }
 
-static int s_apps_applied, s_apps_removed_all, s_wait_primary, s_prepare_result;
+static int s_apps_applied, s_apps_removed_all, s_remove_fails, s_wait_primary, s_prepare_result;
 static char s_apps_running_on[64]; /* the firmware the last apps were applied with */
 
 /* Two firmwares: "fw:v1" has no env.snprintf, "fw:v2" has it. An app whose
@@ -194,7 +196,12 @@ int fc_apps_apply(const cJSON *applications, char *err, size_t err_len, int *ret
         return -1;
     }
     snprintf(s_apps_running_on, sizeof(s_apps_running_on), "%s", s_a.os_image);
-    if (cJSON_IsArray(applications) && cJSON_GetArraySize(applications) == 0) {
+    if (cJSON_GetArraySize(applications) == 0) {
+        if (s_remove_fails) {
+            *retry = 1;
+            snprintf(err, err_len, "cannot store the app catalog");
+            return -1;
+        }
         s_apps_removed_all++;
     }
     int rc = 0;
@@ -270,10 +277,8 @@ int fc_apps_saved_delay_s(void)
 }
 int fc_apps_start_saved(void)
 {
-    if (offline_now) {
-        saved_starts++;
-        saved_started_at = offline_now;
-    }
+    saved_starts++;
+    saved_started_at = offline_now;
     return 0;
 }
 static int management_contacts;
@@ -336,7 +341,9 @@ static void new_agent(void)
     s_fw_fetches = 0;
     s_prunes = s_prunes_at_download = s_prunes_at_config = 0;
     s_fw_ok = 0;
-    s_apps_applied = s_apps_removed_all = s_wait_primary = s_prepare_result = 0;
+    s_apps_applied = s_apps_removed_all = s_remove_fails = s_wait_primary = s_prepare_result = 0;
+    s_init_fails = 0;
+    saved_starts = 0;
     s_apps_running_on[0] = '\0';
 }
 
@@ -465,19 +472,20 @@ static void reboot_device(int starts)
     kv_load_str(KV_OS_FAILED, s_a.failed_os_image, sizeof(s_a.failed_os_image));
     stub_ota_pending_verify = starts;
     resume_firmware_update(&s_a);
-    stub_ota_pending_verify = 0;
 }
 
-/* The new firmware reached Flight Control (put_status, without the network). */
-static void confirm_firmware(void)
+/* Drive the status thread's real transitions, replacing only the network. */
+static int send_test_status(int response)
 {
-    CHECK_INT(s_a.verifying, 1);
-    kv_store_str(KV_OS_IMAGE, s_a.os_image);
-    fc_port_kv_del(KV_OS_PENDING);
-    fc_port_kv_del(KV_PREV_RENDERED);
-    s_a.reported_rendered[0] = '\0';
-    s_a.verifying = 0;
-    wait_confirmed(&s_a); /* returns at once now */
+    if (!s_a.mgmt_cert_pem) {
+        s_a.mgmt_cert_pem = strdup("test");
+    }
+    patch_response = response;
+    int result = update_status(&s_a);
+    cJSON_Delete(last_patch);
+    last_patch = NULL;
+    patch_response = 0;
+    return result;
 }
 
 static int read_rendered(const char *json, const char *known, fc_rendered_t *r)
@@ -828,7 +836,17 @@ static void a_new_firmware_and_an_app_that_needs_it_in_one_spec(void)
     reboot_device(1);
     CHECK_STR(s_a.os_image, "reg/fw:v2");
     CHECK_STR(s_a.rendered_version, "4"); /* the poll gets "5" again */
-    confirm_firmware();
+    CHECK_INT(s_a.verifying, 1);
+    CHECK_INT(send_test_status(503), STATUS_FAILED);
+    CHECK_INT(stub_ota_pending_verify, 1);
+    CHECK_INT(stub_ota_rollbacks, 0);
+    CHECK_INT(send_test_status(200), STATUS_ACCEPTED);
+    CHECK_INT(stub_ota_pending_verify, 0);
+    CHECK_INT(s_a.verifying, 0);
+    CHECK_STR(s_a.reported_rendered, "");
+    CHECK_STR(stub_kv(KV_OS_IMAGE), "reg/fw:v2");
+    CHECK_STR(stub_kv(KV_OS_DIGEST), "sha256:new");
+    CHECK(!stub_kv(KV_OS_PENDING) && !stub_kv(KV_OS_PENDING_DIGEST) && !stub_kv(KV_PREV_RENDERED));
     apply("5", FW_AND_APP);
     CHECK_INT(s_fw_fetches, 1); /* v2 runs: not downloaded again */
     CHECK_INT(stub_reboots, 1);
@@ -841,6 +859,39 @@ static void a_new_firmware_and_an_app_that_needs_it_in_one_spec(void)
     CHECK_STR(status_at(st, "updated", "status"), "UpToDate");
     CHECK_STR(status_at(st, "config", "renderedVersion"), "5");
     cJSON_Delete(st);
+}
+
+static void a_failed_confirmation_preserves_the_rollback_record(void)
+{
+    new_agent();
+    kv_store_str(KV_OS_IMAGE, "reg/fw:v1");
+    kv_store_str(KV_OS_DIGEST, "sha256:old");
+    kv_store_str(KV_RENDERED, "4");
+    reboot_device(0);
+    s_fw_ok = 1;
+    apply("5", FW_AND_APP);
+    reboot_device(1);
+    stub_ota_confirm_result = -1;
+    CHECK_INT(send_test_status(200), STATUS_FAILED);
+    CHECK_INT(stub_ota_rollbacks, 1);
+    CHECK_INT(s_a.verifying, 1);
+    CHECK_STR(s_a.reported_rendered, "4");
+    CHECK_STR(stub_kv(KV_OS_IMAGE), "reg/fw:v1");
+    CHECK_STR(stub_kv(KV_OS_DIGEST), "sha256:old");
+    CHECK_STR(stub_kv(KV_OS_PENDING), "reg/fw:v2");
+    CHECK_STR(stub_kv(KV_OS_PENDING_DIGEST), "sha256:new");
+    CHECK_STR(stub_kv(KV_PREV_RENDERED), "4");
+
+    reboot_device(0);
+    CHECK_STR(s_a.os_image, "reg/fw:v1");
+    CHECK_STR(s_a.os_digest, "sha256:old");
+    CHECK_STR(s_a.failed_os_image, "reg/fw:v2");
+    CHECK_STR(s_a.rendered_version, "4");
+    CHECK_CONTAINS(s_a.update_error, "rolled back");
+    CHECK(!stub_kv(KV_OS_PENDING) && !stub_kv(KV_OS_PENDING_DIGEST) && !stub_kv(KV_PREV_RENDERED));
+    apply("5", FW_AND_APP);
+    CHECK_INT(s_fw_fetches, 1);
+    CHECK_STR(s_a.rendered_version, "4");
 }
 
 /* The new firmware does not start: the old one is back, says why, and keeps
@@ -1730,7 +1781,7 @@ static void decommissioning_reports_started_then_completed_then_wipes(void)
     /* A restart now (power, the network gone) is a device as before: the
      * server still has Decommissioning, and the spec asks again. */
     CHECK(stub_kv("decommission") == NULL);
-    CHECK_INT(decommissioned_at_boot(), 0);
+    CHECK_INT(decommissioned_at_boot(&s_cfg), 0);
 
     st = build_status(&s_a);
     CHECK_STR(cJSON_GetStringValue(cJSON_GetObjectItem(decom_condition(st), "reason")), "Completed");
@@ -1765,16 +1816,66 @@ static void a_factory_reset_also_removes_the_apps(void)
     apply("3", "{\"decommissioning\":\"Unenroll\"}"); /* not an object: ignored */
 }
 
+static void a_factory_reset_retries_until_the_catalog_is_empty(void)
+{
+    new_agent();
+    kv_store_str(KV_MGMT_CERT, "cert");
+    apply("2", "{\"decommissioning\":{\"target\":\"FactoryReset\"}}");
+    s_init_fails = 1;
+    CHECK_INT(send_test_status(503), STATUS_FAILED);
+    CHECK_INT(s_apps_applied, 0); /* Started must first reach the server. */
+    CHECK_INT(send_test_status(200), STATUS_ACCEPTED);
+    CHECK_INT(s_apps_applied, 0);
+    CHECK_INT(s_a.decom, DECOM_STARTED);
+    CHECK_INT(saved_starts, 0);
+    int sent = patch_calls;
+    s_init_fails = 0;
+    s_remove_fails = 1;
+    CHECK_INT(send_test_status(200), STATUS_UNCHANGED);
+    CHECK_INT(s_apps_applied, 1);
+    CHECK_INT(s_a.decom, DECOM_STARTED);
+    CHECK_INT(s_apps_removed_all, 0);
+    CHECK_INT(stub_reboots, 0);
+    CHECK(!stub_kv(KV_DECOMMISSIONED));
+    CHECK_STR(stub_kv(KV_MGMT_CERT), "cert");
+
+    s_remove_fails = 0;
+    CHECK_INT(send_test_status(200), STATUS_UNCHANGED);
+    CHECK_INT(patch_calls, sent);
+    CHECK_INT(s_apps_removed_all, 1);
+    CHECK_INT(s_a.decom, DECOM_COMPLETED);
+    CHECK_STR(stub_kv(KV_MGMT_CERT), "cert");
+    CHECK_INT(stub_reboots, 0);
+    CHECK_INT(send_test_status(200), STATUS_ACCEPTED);
+    CHECK_INT(patch_calls, sent + 1);
+    CHECK_STR(stub_kv(KV_DECOMMISSIONED), "FactoryReset");
+    CHECK(!stub_kv(KV_MGMT_CERT));
+    CHECK_INT(stub_reboots, 1);
+}
+
 static void a_decommissioned_device_does_not_enroll_at_boot(void)
 {
     new_agent();
     fc_port_kv_set("mgmt.crt", "cert", 4);
-    CHECK_INT(decommissioned_at_boot(), 0);
+    CHECK_INT(decommissioned_at_boot(&s_cfg), 0);
     CHECK_STR(stub_kv("mgmt.crt"), "cert");
 
     fc_port_kv_set("decommission", "Unenroll", 8);
-    CHECK_INT(decommissioned_at_boot(), 1);
+    CHECK_INT(decommissioned_at_boot(&s_cfg), 1);
+    CHECK_INT(saved_starts, 1);
     CHECK(stub_kv("mgmt.crt") == NULL); /* a wipe cut short by a reboot is finished */
+    CHECK(stub_kv("device.key") == NULL);
+
+    /* A reset marker from older firmware can coexist with a saved catalog. */
+    new_agent();
+    kv_store_str(KV_DECOMMISSIONED, "FactoryReset");
+    stub_kv_get_fail_key = KV_DECOMMISSIONED;
+    CHECK_INT(decommissioned_at_boot(&s_cfg), -1);
+    CHECK_INT(saved_starts, 0);
+    CHECK(stub_kv("device.key") != NULL);
+    stub_kv_get_fail_key = NULL;
+    CHECK_INT(decommissioned_at_boot(&s_cfg), 1);
+    CHECK_INT(saved_starts, 0);
     CHECK(stub_kv("device.key") == NULL);
 }
 
@@ -1800,6 +1901,7 @@ int main(void)
     RUN(omitted_apps_are_released_before_files_and_ota);
     RUN(waiting_for_primary_accepts_a_newer_spec);
     RUN(a_new_firmware_and_an_app_that_needs_it_in_one_spec);
+    RUN(a_failed_confirmation_preserves_the_rollback_record);
     RUN(a_firmware_rolled_back_leaves_the_apps_to_the_old_one);
     RUN(the_apps_wait_for_a_firmware_still_to_come);
     RUN(csr_body_matches_the_signer_and_request);
@@ -1830,6 +1932,7 @@ int main(void)
     RUN(a_decommissioning_spec_is_not_applied);
     RUN(decommissioning_reports_started_then_completed_then_wipes);
     RUN(a_factory_reset_also_removes_the_apps);
+    RUN(a_factory_reset_retries_until_the_catalog_is_empty);
     RUN(a_decommissioned_device_does_not_enroll_at_boot);
     free(s_a.mgmt_cert_pem);
     fc_identity_free(&s_a.id);

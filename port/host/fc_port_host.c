@@ -334,8 +334,9 @@ int fc_port_ota_pending_verify(void)
     return 0;
 }
 
-void fc_port_ota_confirm(void)
+int fc_port_ota_confirm(void)
 {
+    return -1; /* the host never boots a trial image */
 }
 
 void fc_port_ota_rollback(void)

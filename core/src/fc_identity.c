@@ -173,13 +173,8 @@ int fc_identity_csr(const fc_identity_t *id, const char *cn, char **out)
 }
 
 /* A device key in hardware: its CSR is stored, the key is the port's. */
-static int load_hw(fc_identity_t *id)
+static int load_hw(fc_identity_t *id, char *csr_pem, size_t len)
 {
-    char *csr_pem = NULL;
-    size_t len = 0;
-    if (fc_port_kv_get(KV_DEVICE_CSR, &csr_pem, &len) != 0) {
-        return -1;
-    }
     mbedtls_pk_context hw;
     mbedtls_pk_init(&hw);
     mbedtls_x509_csr csr;
@@ -192,7 +187,7 @@ static int load_hw(fc_identity_t *id)
         fc_port_log(FC_LOG_ERROR, "device key in hardware: %s", parsed ? "not available" : "stored CSR is invalid");
         mbedtls_x509_csr_free(&csr);
         free(csr_pem);
-        return -2;
+        return -1;
     }
     mbedtls_x509_csr_free(&csr);
     id->csr_pem = csr_pem;
@@ -241,22 +236,35 @@ static int create_hw(fc_identity_t *id, int bits)
 int fc_identity_load(fc_identity_t *id)
 {
     memset(id, 0, sizeof(*id));
-    mbedtls_pk_context pk;
-    mbedtls_pk_init(&pk);
-    int rc;
-
     char *pem = NULL;
     size_t pem_len = 0;
     int bits = fc_port_hwkey_bits();
-    if (fc_port_kv_get(KV_DEVICE_KEY, &pem, &pem_len) != 0 && bits > 0) {
-        /* No key in storage: the hardware has it, or gets a new one. A key
-         * that was in storage before stays there (the device name with it). */
-        if ((rc = load_hw(id)) == 0 || (rc == -1 && create_hw(id, bits) == 0)) {
+    int rc = fc_port_kv_get(KV_DEVICE_KEY, &pem, &pem_len);
+    if (rc != 0 && rc != FC_KV_MISSING) {
+        fc_port_log(FC_LOG_ERROR, "cannot read stored device key");
+        return FC_IDENTITY_RETRY;
+    }
+    if (rc == FC_KV_MISSING && bits > 0) {
+        /* Only a first boot may fall back to a new software key. An
+         * unreadable CSR or unavailable sealed key still belongs to this device. */
+        char *csr_pem = NULL;
+        size_t len;
+        rc = fc_port_kv_get(KV_DEVICE_CSR, &csr_pem, &len);
+        if (rc == 0) {
+            return load_hw(id, csr_pem, len);
+        }
+        if (rc != FC_KV_MISSING) {
+            fc_port_log(FC_LOG_ERROR, "cannot read stored device CSR");
+            return FC_IDENTITY_RETRY;
+        }
+        if (create_hw(id, bits) == 0) {
             return 0;
         }
         memset(id, 0, sizeof(*id));
         fc_port_log(FC_LOG_ERROR, "device key in hardware failed: using a key in storage instead");
     }
+    mbedtls_pk_context pk;
+    mbedtls_pk_init(&pk);
     if (pem != NULL) {
         rc = fc_crypto_init() != 0 ? -1 : mbedtls_pk_parse_key(&pk, (unsigned char *)pem, pem_len + 1, NULL, 0);
         if (rc != 0) {

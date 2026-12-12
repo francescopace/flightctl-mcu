@@ -12,7 +12,9 @@ typedef struct {
 } fc_identity_t;
 
 /* Loads the device key from storage, generating and persisting it on first
- * boot, then derives the device name and CSR. */
+ * boot, then derives the device name and CSR. Returns 0 on success,
+ * FC_IDENTITY_RETRY on a storage read error, -1 on other failures. */
+#define FC_IDENTITY_RETRY (-2)
 int fc_identity_load(fc_identity_t *id);
 void fc_identity_free(fc_identity_t *id);
 

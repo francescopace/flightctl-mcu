@@ -74,6 +74,9 @@ target_sources(app PRIVATE
     ${ROOT}/core/src/fc_delta.c
     ${ROOT}/third_party/cjson/cJSON.c
     ${WAMR_RUNTIME_LIB_SOURCE})
+if(CONFIG_MCUBOOT_IMG_MANAGER)
+    target_sources(app PRIVATE fc_trial_zephyr.c)
+endif()
 if(CONFIG_RISCV_ISA_RV32I AND CONFIG_ATOMIC_OPERATIONS_C)
     target_sources(app PRIVATE fc_atomic_rv32.c)
 endif()

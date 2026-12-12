@@ -29,11 +29,13 @@ extern size_t stub_fw_len;
 extern const uint8_t *stub_coredump;
 extern size_t stub_coredump_len;
 extern int stub_ota_pending_verify; /* 1: booted a new image not confirmed yet */
+extern int stub_ota_confirm_result, stub_ota_rollbacks;
 
 extern int stub_hwkey_bits;       /* > 0: a "hardware" key store, for RSA keys of this size or FC_HWKEY_ECDSA_P256 */
 extern int stub_hwkey_seal_fails; /* 1: sealing fails */
 extern int stub_hwkey_seals;      /* keys sealed since stub_reset */
 extern int stub_kv_get_fails, stub_kv_del_fails;
+extern const char *stub_kv_get_fail_key; /* fail reads of this key only */
 extern int stub_kv_set_fails;     /* 1: fc_port_kv_set fails, as a full or broken flash would */
 
 /* A new ECDSA P-256 key pair in `pk` (initialized here), for a test to sign with. */

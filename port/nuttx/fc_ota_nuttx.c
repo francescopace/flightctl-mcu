@@ -195,13 +195,13 @@ int fc_port_ota_pending_verify(void)
     return boot_swap_type_multi(0) == BOOT_SWAP_TYPE_REVERT;
 }
 
-void fc_port_ota_confirm(void)
+int fc_port_ota_confirm(void)
 {
     fc_nuttx_cancel_trial();
     if (boot_set_confirmed_multi(0) || boot_swap_type_multi(0) != BOOT_SWAP_TYPE_NONE) {
-        fc_port_log(FC_LOG_ERROR, "OTA confirmation failed; rebooting to the previous image");
-        fc_port_reboot();
+        return -1;
     }
+    return 0;
 }
 
 void fc_port_ota_rollback(void)

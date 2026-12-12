@@ -138,14 +138,13 @@ int fc_port_ota_end(void *handle, int commit)
 }
 
 void fc_nuttx_cancel_trial(void);
-void fc_port_ota_confirm(void)
+int fc_port_ota_confirm(void)
 {
     if (!fc_port_ota_pending_verify() || fc_arm_confirm_flag(IMAGE_OK_OFF) || fc_port_ota_pending_verify()) {
-        fc_port_log(FC_LOG_ERROR, "could not confirm trial firmware");
-        fc_port_reboot();
-        return;
+        return -1;
     }
     fc_nuttx_cancel_trial();
+    return 0;
 }
 void fc_port_ota_rollback(void) { fc_port_reboot(); }
 #endif
