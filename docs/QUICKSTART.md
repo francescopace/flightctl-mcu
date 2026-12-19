@@ -9,7 +9,7 @@ Start with the [Flight Control environment](#flight-control-environment), the [c
 
 ## Flight Control environment
 
-Install Docker, kind, Helm, kubectl, the [flightctl CLI](https://github.com/flightctl/flightctl/releases), ORAS and Python 3 with PyYAML. Flashing an ESP-IDF board needs esptool. Building apps needs clang with the wasm32 target and `wasm-ld` (`brew install lld` on macOS). The simulator also needs CMake and Ninja.
+Install Docker, kind, Helm, kubectl, the [flightctl 1.4.2 CLI](https://github.com/flightctl/flightctl/releases/tag/v1.4.2), ORAS and Python 3 with PyYAML. Flashing an ESP-IDF board needs esptool. Building apps needs clang with the wasm32 target and `wasm-ld` (`brew install lld` on macOS). The simulator also needs CMake and Ninja.
 
 Run these commands from the repository root in each terminal where you build or publish images or apply the simulator fleet. The [lab fleet manifest](../tools/fleet/idf-lab.yaml) specifies the firmware image tag and selects the alarm version from the [lab catalog](../tools/kind/mcu-lab.yaml).
 
@@ -148,7 +148,7 @@ tools/fw-push.py "localhost:5001/flightctl-mcu/fw:${ZEPHYR_FW_TAG:?}" \
 
 If several ports share a firmware tag, list all their images in one invocation of `tools/fw-push.py`. Each publish replaces the index at that tag. For a new firmware release, publish a fresh tag and update `os.image` in each affected fleet.
 
-Flight Control 1.4.0 and 1.4.1 drop the OS catalog reference when rendering a fleet for its devices. The lab fleets set `os.image` directly and select `alarm` through the `mcu-lab` catalog. Check that the selected alarm version exists in the catalog from step 1. [OS catalog rollout fix](FLIGHTCTL-LIMITATIONS.md#upstream-blockers-for-agent-v100)
+Flight Control 1.4.2 drops the OS catalog reference when rendering a fleet for its devices. The lab fleets set `os.image` directly and select `alarm` through the `mcu-lab` catalog. Check that the selected alarm version exists in the catalog from step 1. [OS catalog rollout fix](FLIGHTCTL-LIMITATIONS.md#upstream-blockers-for-agent-v100)
 
 **Existing fleets.** Before applying the new selectors, list each fleet’s current members and add the labels in the table below to their `metadata.labels` using `flightctl edit device/<name>`. Keep the old selector labels until the new selectors are active. For example, these two lists should contain the same device names before updating `idf-lab`. Repeat for Zephyr and NuttX with their fleet names and OS labels.
 

@@ -37,7 +37,7 @@ permissions:
 cache-mode: read
 
 env:
-  FLIGHTCTL_VERSION: v1.4.1
+  FLIGHTCTL_VERSION: v1.4.2
   ESP_EMU_VERSION: 1.2.0
 
 jobs:
@@ -191,7 +191,7 @@ jobs:
         run: |
           kind version && helm version --short && kubectl version --client
           sudo curl -fsSL -o /usr/local/bin/flightctl \
-            https://github.com/flightctl/flightctl/releases/download/$FLIGHTCTL_VERSION/flightctl-linux-amd64
+            "https://github.com/flightctl/flightctl/releases/download/$FLIGHTCTL_VERSION/flightctl-linux-amd64"
           sudo chmod +x /usr/local/bin/flightctl
           # PyYAML comes with the runner: install it only if that changes.
           python3 -c 'import yaml' || { sudo apt-get update && sudo apt-get install -y python3-yaml; }
@@ -239,7 +239,7 @@ jobs:
         run: |
           kind version && helm version --short && kubectl version --client
           sudo curl -fsSL -o /usr/local/bin/flightctl \
-            https://github.com/flightctl/flightctl/releases/download/$FLIGHTCTL_VERSION/flightctl-linux-amd64
+            "https://github.com/flightctl/flightctl/releases/download/$FLIGHTCTL_VERSION/flightctl-linux-amd64"
           sudo chmod +x /usr/local/bin/flightctl
           python3 -c 'import yaml' || { sudo apt-get update && sudo apt-get install -y python3-yaml; }
           if [[ "${{ matrix.kind }}" == qemu ]]; then sudo apt-get update && sudo apt-get install -y qemu-system-arm; fi
@@ -285,7 +285,7 @@ jobs:
       - name: tools
         run: |
           sudo curl -fsSL -o /usr/local/bin/flightctl \
-            https://github.com/flightctl/flightctl/releases/download/$FLIGHTCTL_VERSION/flightctl-linux-amd64
+            "https://github.com/flightctl/flightctl/releases/download/$FLIGHTCTL_VERSION/flightctl-linux-amd64"
           sudo chmod +x /usr/local/bin/flightctl
           # PyYAML comes with the runner: install it only if that changes.
           python3 -c 'import yaml' || { sudo apt-get update && sudo apt-get install -y python3-yaml; }
