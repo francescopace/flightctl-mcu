@@ -7,11 +7,10 @@
 #
 # One certificate per production batch limits what a leaked one opens:
 #   BATCH=2026-11-a EXPIRATION=30d tools/enrollment.sh .secrets/batch-2026-11-a
-# BATCH names the certificate (CN enroll-<batch>, also the name of its
-# CertificateSigningRequest in Flight Control); EXPIRATION is its lifetime
-# (default 365d). Flight Control 1.4.2 cannot revoke an enrollment
-# certificate: it checks only the signer and the expiry (revocation is on its
-# main branch, not yet released). Keep the lifetime to
+# BATCH sets the prefix enroll-<batch>. The CLI adds a unique suffix.
+# Record the full CSR name from "Submitting certificate signing request".
+# Use it with 'flightctl revoke csr/<name>' if the credential leaks. The CA
+# may add its own prefix to the CN. Set EXPIRATION (default 365d) to
 # the batch's factory window plus the longest a device may stay offline
 # before enrolling (after which a device whose management certificate expired
 # can no longer enroll again), and approve devices from an allow list
@@ -20,7 +19,7 @@ set -euo pipefail
 OUT="${1:-$(cd "$(dirname "$0")/.." && pwd)/.secrets}"
 mkdir -p "$OUT" && chmod 700 "$OUT"
 OUT="$(cd "$OUT" && pwd)"
-# The CLI also drops ca.crt and client-enrollment.{crt,key} in the current
+# The CLI also writes ca.crt and the named certificate and key in the current
 # directory: run it inside the output directory so nothing lands in the repo.
 cd "$OUT"
 NAME_ARGS=()
@@ -46,5 +45,5 @@ for name, data in files.items():
     os.chmod(path, 0o600)
 print("agent endpoint:", svc["service"]["server"])
 PY
-openssl x509 -in "$OUT/enroll.crt" -noout -subject -enddate
+openssl x509 -in "$OUT/enroll.crt" -noout -subject -nameopt RFC2253 -enddate
 ls -1 "$OUT"

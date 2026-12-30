@@ -816,6 +816,17 @@ static void waiting_for_primary_accepts_a_newer_spec(void)
     CHECK_STR(s_a.rendered_version, "3");
 }
 
+static void check_update_direction(const char *status, const char *reason)
+{
+    cJSON *st = build_status(&s_a);
+    CHECK(cJSON_IsTrue(cJSON_GetObjectItem(cJSON_GetObjectItem(st, "systemInfo"), "rebootDirectionSupported")));
+    const cJSON *cond = cJSON_GetArrayItem(cJSON_GetObjectItem(st, "conditions"), 0);
+    CHECK_STR(cJSON_GetStringValue(cJSON_GetObjectItem(cond, "type")), "Updating");
+    CHECK_STR(cJSON_GetStringValue(cJSON_GetObjectItem(cond, "status")), status);
+    CHECK_STR(cJSON_GetStringValue(cJSON_GetObjectItem(cond, "reason")), reason);
+    cJSON_Delete(st);
+}
+
 static void a_new_firmware_and_an_app_that_needs_it_in_one_spec(void)
 {
     new_agent();
@@ -832,6 +843,7 @@ static void a_new_firmware_and_an_app_that_needs_it_in_one_spec(void)
     CHECK_STR(s_a.update_error, "");
     CHECK_STR(stub_kv("rendered.ver"), "4"); /* not applied yet: asked for again after the reboot */
     CHECK_STR(s_a.reported_rendered, "4");
+    check_update_direction("True", "Rebooting");
 
     reboot_device(1);
     CHECK_STR(s_a.os_image, "reg/fw:v2");
@@ -916,6 +928,7 @@ static void a_firmware_rolled_back_leaves_the_apps_to_the_old_one(void)
     CHECK_INT(s_apps_applied, 1);
     CHECK_STR(s_apps_running_on, "reg/fw:v1");
     CHECK_CONTAINS(s_a.update_error, "failed to start and was rolled back");
+    check_update_direction("False", "Error");
     CHECK_STR(s_a.rendered_version, "4");
     CHECK_STR(s_a.attempted_version, "5");
 }

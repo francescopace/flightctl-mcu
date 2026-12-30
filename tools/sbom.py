@@ -9,7 +9,7 @@ index are built from, at the versions this repository pins.
 tools/fw-push.py makes one for each release it pushes (docs/SBOM.md). Its root
 component is the release as Flight Control knows it: an OCI package URL with
 the index's digest, the digest each device reports as its OS image
-(status.os.imageDigest). Flight Control 1.4 asks Trustify for the SBOM that
+(status.os.imageDigest). Flight Control asks Trustify for the SBOM that
 holds that package URL and shows the advisories Trustify matches against the
 components' package URLs and CPEs. --upload sends it to Trustify the way
 Flight Control's own client does (POST /api/v2/sbom, label sha256~<digest>).

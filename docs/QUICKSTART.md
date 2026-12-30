@@ -9,7 +9,7 @@ Start with the [Flight Control environment](#flight-control-environment), the [c
 
 ## Flight Control environment
 
-Install Docker, kind, Helm, kubectl, the [flightctl 1.4.2 CLI](https://github.com/flightctl/flightctl/releases/tag/v1.4.2), ORAS and Python 3 with PyYAML. Flashing an ESP-IDF board needs esptool. Building apps needs clang with the wasm32 target and `wasm-ld` (`brew install lld` on macOS). The simulator also needs CMake and Ninja.
+Install Docker, kind, Helm, kubectl, the [flightctl 1.5.0-rc2 CLI](https://github.com/flightctl/flightctl/releases/tag/v1.5.0-rc2), ORAS and Python 3 with PyYAML. Flashing an ESP-IDF board needs esptool. Building apps needs clang with the wasm32 target and `wasm-ld` (`brew install lld` on macOS). The simulator also needs CMake and Ninja.
 
 Run these commands from the repository root in each terminal where you build or publish images or apply the simulator fleet. The [lab fleet manifest](../tools/fleet/idf-lab.yaml) specifies the firmware image tag and selects the alarm version from the [lab catalog](../tools/kind/mcu-lab.yaml).
 
@@ -148,7 +148,7 @@ tools/fw-push.py "localhost:5001/flightctl-mcu/fw:${ZEPHYR_FW_TAG:?}" \
 
 If several ports share a firmware tag, list all their images in one invocation of `tools/fw-push.py`. Each publish replaces the index at that tag. For a new firmware release, publish a fresh tag and update `os.image` in each affected fleet.
 
-Flight Control 1.4.2 drops the OS catalog reference when rendering a fleet for its devices. The lab fleets set `os.image` directly and select `alarm` through the `mcu-lab` catalog. Check that the selected alarm version exists in the catalog from step 1. [OS catalog rollout fix](FLIGHTCTL-LIMITATIONS.md#upstream-blockers-for-agent-v100)
+Flight Control 1.5.0-rc2 preserves `os.catalogItemRef` when rendering a fleet. The lab fleets use `os.image` directly to deploy the tag you just published. They select `alarm` through the `mcu-lab` catalog. Check that the selected alarm version exists in the catalog from step 1.
 
 **Existing fleets.** Before applying the new selectors, list each fleet’s current members and add the labels in the table below to their `metadata.labels` using `flightctl edit device/<name>`. Keep the old selector labels until the new selectors are active. For example, these two lists should contain the same device names before updating `idf-lab`. Repeat for Zephyr and NuttX with their fleet names and OS labels.
 
@@ -172,6 +172,8 @@ flightctl get "device/${DEVICE:?set the enrolled device name}" -o yaml
 ```
 
 Compare `status.os.image` with the device’s `spec.os.image` and `status.os.imageDigest` with the published firmware **index** digest. Check that `status.config.renderedVersion` matches the `device-controller/renderedVersion` annotation and that `status.applications` lists `alarm` as `Running` and ready `1/1`. To verify the exact app tag, find the agent's `app alarm running (...)` line in the [device log](CONSOLE.md#the-log).
+
+To list devices rebooting into a new image, run `flightctl get devices --field-selector 'status.updateStage=Rebooting'`. This requires an agent that reports `status.systemInfo.rebootDirectionSupported=true`. The MCU reports a failed trial as an error after rollback. Check `renderedVersion` for confirmation.
 
 A disconnected device can still have a valid firmware report from before it lost contact. Check its latest `DeviceConnected` and `DeviceDisconnected` events separately from its installed version. [Connection timeout](FLIGHTCTL-LIMITATIONS.md#non-blocking-for-agent-v100)
 

@@ -76,7 +76,9 @@ Nov 16 21:12:30 W fc: app alarm: 31.5 C over the threshold
 
 Timestamps are UTC once the clock synchronizes. Earlier lines show uptime.
 
-The UI's **Logs** tab runs a filtered `journalctl` request through the console. The device serves it from the ring.
+On Flight Control 1.5.0-rc2, run `journalctl` through the device console to read the MCU log ring. The agent does not implement the separate [device logs API](https://github.com/flightctl/flightctl/blob/v1.5.0-rc2/docs/user/using/managing-devices.md#retrieving-device-logs) or advertise `status.systemInfo.deviceLogsSupported`. After the agent reports status, a request to that API returns `501 CapabilityUnsupported`.
+
+The Flight Control 1.4 **Logs** tab used filtered `journalctl` commands through the console. The MCU supports these filters.
 
 | The tab's filter | What the device shows |
 |---|---|

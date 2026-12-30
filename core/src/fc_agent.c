@@ -478,6 +478,9 @@ static cJSON *build_status(agent_t *a)
     cJSON_AddStringToObject(sys, "operatingSystem", si.operating_system);
     cJSON_AddStringToObject(sys, "bootID", a->boot_id);
     cJSON_AddStringToObject(sys, "agentVersion", a->cfg->agent_version);
+    /* Only a staged forward update reports Rebooting. After a bootloader
+     * rollback the running image reports the failed trial as Error. */
+    cJSON_AddBoolToObject(sys, "rebootDirectionSupported", 1);
     cJSON *custom = cJSON_AddObjectToObject(sys, "customInfo");
     /* Keep only what is worth monitoring: the chip and the agent are
      * already in systemInfo, the labels and agentVersion. Each change in the

@@ -14,6 +14,8 @@ Expired tokens were replaced during a pull. Bearer authentication on hardware is
 
 ## Fleet configuration
 
+In Flight Control 1.5.0-rc2, keep `devicePullAccess` disabled on OCI Repositories that match MCU image paths. Use inline files for the registry CA and credentials. The MCU does not advertise `status.systemInfo.configResourcesSupported`. When the server needs to deliver registry resources to an unsupported agent, it sets `AgentCompatible=False` and holds the new rendered configuration, including inline file changes. [Registry configuration delivery](https://github.com/flightctl/flightctl/blob/v1.5.0-rc2/docs/user/using/delivering-registry-configuration.md)
+
 Supply the CA chain even for a public registry. The device has no public CA bundle. A missing CA error names the expected file.
 
 | File | Contents |

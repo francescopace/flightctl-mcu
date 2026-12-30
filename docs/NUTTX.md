@@ -244,7 +244,7 @@ On the N16R8, the agent reported firmware `0.9.7+0` on Apache NuttX 13.1.0. The 
 - The NuttX init service starts the agent on boot. The agent joins Wi-Fi, obtains IPv4 configuration over DHCP and waits for UTC before opening TLS. DHCP is requested at startup.
 - The configured NTP service is `pool.ntp.org` over UDP port 123.
 - App reads, subscriptions and telemetry serialize conversions through `/dev/temp`. Each read opens and closes its descriptor in the calling task group. The driver powers down the sensor after each reading. [Sampling time and time slice](#temperature-and-scheduling)
-- The agent uses an ECDSA identity in LittleFS. The ESP32-S3 Digital Signature peripheral supports RSA, which the Flight Control 1.4 enrollment service cannot approve. [Device identity](SECURITY.md#other-chips-the-ds-peripheral-off-for-now)
+- The agent uses an ECDSA identity in LittleFS. The ESP32-S3 Digital Signature peripheral supports RSA, which the default ECDSA CA in Flight Control 1.5.0-rc2 cannot use for enrollment. [Device identity](SECURITY.md#other-chips-the-ds-peripheral-off-for-now)
 
 ### App hardware on ESP32-S3
 

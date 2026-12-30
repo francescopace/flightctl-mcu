@@ -42,7 +42,16 @@ Both output formats contain the enrollment key and any provisioned Wi-Fi passwor
 
    The tool reports `signing key yes` and `written into` with the image path.
 
-Choose a certificate lifetime that covers production and the longest expected offline interval before enrollment or re-enrollment. Use an allow list to approve devices. A leaked credential can submit requests until expiry on Flight Control 1.4.2. [Revocation limits](FLIGHTCTL-LIMITATIONS.md#upstream-blockers-for-agent-v100)
+Choose a certificate lifetime that covers production and the longest expected offline interval before enrollment or re-enrollment. Use an allow list to approve devices. Record the **CSR name** from the CLI's `Submitting certificate signing request` line. The CLI appends a unique suffix to `enroll-<batch>` on every run. The default CA adds a further `client-enrollment-` prefix to the certificate subject. Leave that extra prefix out of the CSR name.
+
+Flight Control 1.5.0-rc2 can revoke a leaked enrollment credential. List the certificate signing requests (CSRs), set `CSR_NAME` to the exact resource name for the batch and check the affected device count before confirming.
+
+```bash
+flightctl get csr --field-selector 'enrollmentCredential=true'
+flightctl revoke "csr/${CSR_NAME:?set the full CSR name}" --reason "Batch credential compromised"
+```
+
+Revocation blocks new enrollment with that credential and disables matching approval policies. The worker denies pending requests and flags affected devices. Already enrolled devices can still renew their management certificates. [Upstream revocation procedure](https://github.com/flightctl/flightctl/blob/v1.5.0-rc2/docs/user/using/managing-devices.md#revoking-enrollment-credentials)
 
 ![Pending enrollment request](img/enrollment-pending.png)
 <img src="img/enrollment-approve.png" alt="Reviewing device labels before approval" width="420">

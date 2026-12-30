@@ -93,7 +93,7 @@ applications:
 | `spec.resources` | Checks CPU, heap and storage against fleet alert rules. |
 | `status` | Reports firmware version, resource health, app state and the last crash. [Crash diagnostics](docs/CONSOLE.md#download-a-crash-dump) |
 | CLI and UI console | Runs built-in commands such as `status`, `apps` and `reboot`. [Console commands](docs/CONSOLE.md) |
-| UI Logs tab | Shows device and app logs from the current and previous boot. [Log filters](docs/CONSOLE.md#the-log) |
+| Device logs | Use `journalctl` in the console for device and app logs from the current and previous boot. The MCU does not implement the Flight Control 1.5 device logs API. [Log filters](docs/CONSOLE.md#the-log) |
 | Telemetry Gateway | Sends device and app metrics to Prometheus via the gateway. [Metrics](docs/METRICS.md) |
 | Fleet rollout | Applies updates in the batches defined by the fleet. |
 | Decommission | Removes management credentials and stops checking in. Re-enrollment requires erasing device storage. |
@@ -171,7 +171,7 @@ The device verifies the image digest before rebooting. In the example fleet, a f
 | | [SECURITY.md](docs/SECURITY.md) | Secure Boot, flash encryption, keys in hardware, the factory procedure |
 | | [REGISTRY.md](docs/REGISTRY.md) | The registry: TLS, credentials, the local one |
 | | [DELTA-UPDATES.md](docs/DELTA-UPDATES.md) | Firmware updates as deltas |
-| | [CONSOLE.md](docs/CONSOLE.md) | The remote console and the UI's Logs tab |
+| | [CONSOLE.md](docs/CONSOLE.md) | The remote console and device logs |
 | | [METRICS.md](docs/METRICS.md) | Metrics to the Telemetry Gateway (OpenTelemetry) |
 | | [SBOM.md](docs/SBOM.md) | Each release's SBOM, and its known vulnerabilities in Flight Control through Trustify |
 | **Project** | [TESTING.md](docs/TESTING.md) | Unit tests, fuzzing, end-to-end tests, what CI runs |

@@ -269,6 +269,7 @@ printf 'defaults:\n  labels:\n    site: ci\ndevices:\n  - name: %s\n    labels:\
 tools/auto-approve/auto-approve.py "$WORK/allowlist.yaml"
 wait_for 120 "device Online" "st.get('summary', {}).get('status') == 'Online'"
 wait_for 30 "status accepted with system info" "st['systemInfo'].get('agentVersion', '').startswith('flightctl-mcu')"
+wait_for 30 "server records reboot direction support" "st['systemInfo'].get('rebootDirectionSupported') is True"
 
 log "registry with TLS: no credentials, then the fleet's"
 # The CA alone: the registry asks for a password the device does not have.
@@ -514,7 +515,7 @@ log "decommission"
 # restarts. It does not enroll again: that takes erasing its storage.
 # The Zephyr builds get Unenroll, from the CLI as the UI sends it; the host
 # agent FactoryReset, which also removes its apps: the CLI and the UI do not
-# send it (flightctl 1.4 allows Unenroll only), the API takes it.
+# send it (flightctl 1.5.0-rc2 allows Unenroll only), the API takes it.
 if [[ "$DEVICE_KIND" == host ]]; then
   DECOM_TARGET=FactoryReset
   removals_before=$(grep -c 'removing app ' "$WORK/agent.log" || true)
